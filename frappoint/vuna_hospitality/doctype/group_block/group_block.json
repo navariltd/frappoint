@@ -1,0 +1,337 @@
+{
+ "actions": [],
+ "autoname": "naming_series:",
+ "creation": "2026-11-29 09:00:00.000000",
+ "description": "Rooms held for a group (a wedding, conference or tour) over its dates at a negotiated rate, until a cutoff.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "block_name",
+  "property",
+  "status",
+  "column_break_head",
+  "customer",
+  "sales_partner",
+  "booking_source",
+  "market_segment",
+  "dates_section",
+  "start_date",
+  "end_date",
+  "rate_plan",
+  "column_break_dates",
+  "cutoff_date",
+  "release_policy",
+  "release_days",
+  "deducts_inventory",
+  "allotment_section",
+  "days",
+  "allotted_total",
+  "column_break_totals",
+  "picked_up_total",
+  "column_break_totals_2",
+  "released_total",
+  "billing_section",
+  "master_booking",
+  "master_folio",
+  "column_break_billing",
+  "master_charges",
+  "notes_section",
+  "notes",
+  "released_at"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "GB-.property.-.YY.-.#####",
+   "default": "GB-.property.-.YY.-.#####",
+   "read_only": 1,
+   "hidden": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "block_name",
+   "fieldtype": "Data",
+   "label": "Group Name",
+   "reqd": 1,
+   "in_list_view": 1,
+   "bold": 1
+  },
+  {
+   "fieldname": "property",
+   "fieldtype": "Link",
+   "label": "Property",
+   "options": "Hotel Property",
+   "reqd": 1,
+   "read_only": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Inquiry\nTentative\nDefinite\nActualized\nReleased\nCancelled",
+   "default": "Inquiry",
+   "read_only": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Group Account (Customer)",
+   "options": "Customer",
+   "in_standard_filter": 1,
+   "description": "The ERPNext Customer the group is billed as; the master folio's payee."
+  },
+  {
+   "fieldname": "sales_partner",
+   "fieldtype": "Link",
+   "label": "Travel Agent / Partner",
+   "options": "Sales Partner",
+   "description": "Copied to the block's bookings, so their invoices carry the partner's commission."
+  },
+  {
+   "fieldname": "booking_source",
+   "fieldtype": "Link",
+   "label": "Booking Source",
+   "options": "UTM Source",
+   "reqd": 1
+  },
+  {
+   "fieldname": "market_segment",
+   "fieldtype": "Link",
+   "label": "Market Segment",
+   "options": "Market Segment"
+  },
+  {
+   "fieldname": "dates_section",
+   "fieldtype": "Section Break",
+   "label": "Dates and Rate"
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "First Night",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "end_date",
+   "fieldtype": "Date",
+   "label": "Departure",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The morning after the last night."
+  },
+  {
+   "fieldname": "rate_plan",
+   "fieldtype": "Link",
+   "label": "Group Rate Plan",
+   "options": "Rate Plan",
+   "reqd": 1,
+   "description": "The negotiated rate the block's stays are priced at."
+  },
+  {
+   "fieldname": "column_break_dates",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "cutoff_date",
+   "fieldtype": "Date",
+   "label": "Cutoff Date",
+   "reqd": 1,
+   "description": "On this business date, rooms the group hasn't booked go back to general sale (with the On Cutoff Date policy)."
+  },
+  {
+   "fieldname": "release_policy",
+   "fieldtype": "Select",
+   "label": "Release Policy",
+   "options": "On Cutoff Date\nRolling",
+   "default": "On Cutoff Date",
+   "description": "On Cutoff Date: every unpicked room is released on the cutoff date. Rolling: each night's unpicked rooms are released a set number of days before that night."
+  },
+  {
+   "fieldname": "release_days",
+   "fieldtype": "Int",
+   "label": "Release Days Before Each Night",
+   "depends_on": "eval:doc.release_policy=='Rolling'",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "deducts_inventory",
+   "fieldtype": "Check",
+   "label": "Tentative Block Holds Rooms",
+   "default": "0",
+   "description": "Whether a Tentative block already keeps its rooms off general sale. A Definite block always does."
+  },
+  {
+   "fieldname": "allotment_section",
+   "fieldtype": "Section Break",
+   "label": "Allotment"
+  },
+  {
+   "fieldname": "days",
+   "fieldtype": "Table",
+   "label": "Nights",
+   "options": "Group Block Day",
+   "read_only": 1
+  },
+  {
+   "fieldname": "allotted_total",
+   "fieldtype": "Int",
+   "label": "Room Nights Allotted",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_totals",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "picked_up_total",
+   "fieldtype": "Int",
+   "label": "Room Nights Picked Up",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_totals_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "released_total",
+   "fieldtype": "Int",
+   "label": "Room Nights Released",
+   "read_only": 1
+  },
+  {
+   "fieldname": "billing_section",
+   "fieldtype": "Section Break",
+   "label": "Billing"
+  },
+  {
+   "fieldname": "master_booking",
+   "fieldtype": "Link",
+   "label": "Master Booking",
+   "options": "Hotel Booking",
+   "read_only": 1,
+   "description": "The group's booking: stays booked from the block go here, and it owns the master folio."
+  },
+  {
+   "fieldname": "master_folio",
+   "fieldtype": "Link",
+   "label": "Master Folio",
+   "options": "Guest Folio",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_billing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "master_charges",
+   "fieldtype": "Select",
+   "label": "Charges to the Master Folio",
+   "options": "None\nRoom Charges\nAll Charges",
+   "default": "None",
+   "description": "What each stay booked from the block sends to the master folio once it is open. The rest stays on the guest's own folio."
+  },
+  {
+   "fieldname": "notes_section",
+   "fieldtype": "Section Break",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "released_at",
+   "fieldtype": "Datetime",
+   "label": "Released At",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "link_doctype": "Hotel Booking",
+   "link_fieldname": "group_block"
+  }
+ ],
+ "modified": "2026-11-29 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Vuna Hospitality",
+ "name": "Group Block",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Hospitality Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Front Desk Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Reservations Agent",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Front Desk Agent",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Revenue Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Hotel Accountant",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Night Auditor",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "block_name,status",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "block_name",
+ "show_title_field_in_link": 1,
+ "track_changes": 1
+}

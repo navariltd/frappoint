@@ -417,6 +417,31 @@ def get_house_account_folios(account: str) -> dict:
 	return details
 
 
+@frappe.whitelist()
+@require_hospitality
+def get_group_master_folios(block: str) -> dict:
+	"""The Folio Workspace for a group block's master folio (R2-2)."""
+	from frappoint.vuna_hospitality.services import group_blocks
+
+	property_name = frappe.db.get_value(group_blocks.BLOCK, block, "property")
+	if not property_name:
+		raise frappe.DoesNotExistError(_("Group Block {0} does not exist.").format(block))
+	assert_property_access(property_name)
+	frappe.has_permission(folio.FOLIO, "read", throw=True)
+	details = _add_cashiering(group_blocks.master_folio_details(block), property_name)
+	details["routing_rules"] = []
+	details["deposit"] = None
+	details["actions"].update(
+		{
+			"can_route": False,
+			"can_waive_deposit": False,
+			"can_add_folio": False,
+			"can_open_house_folio": False,
+		}
+	)
+	return details
+
+
 @frappe.whitelist(methods=["POST"])
 @require_hospitality
 def open_house_account_folio(account: str) -> dict:

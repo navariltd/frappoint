@@ -8,6 +8,12 @@
 				>← House Accounts</RouterLink
 			>
 			<RouterLink
+				v-else-if="isGroup"
+				:to="{ name: 'HotelGroup', params: { blockId: route.params.blockId } }"
+				class="text-primary"
+				>← Group {{ data?.stay?.lead_guest_name || route.params.blockId }}</RouterLink
+			>
+			<RouterLink
 				v-else
 				:to="{ name: 'HotelStay', params: { stayId: route.params.stayId } }"
 				class="text-primary"
@@ -45,6 +51,7 @@
 						<template v-if="data.house_account">
 							House account · {{ data.house_account.account_type }} ·
 						</template>
+						<template v-if="data.group_block">Group master folio · </template>
 						{{ data.stay.name }} · Business date
 						{{ formatNight(data.business_date) }}
 					</p>
@@ -74,7 +81,7 @@
 			</header>
 
 			<p
-				v-if="!data.folios.length && !isHouseAccount"
+				v-if="!data.folios.length && !isHouseAccount && !isGroup"
 				class="text-[13px] text-on-surface-variant"
 			>
 				This stay has no folio yet. It gets one when it is confirmed.
@@ -508,6 +515,7 @@
 			<section
 				v-if="
 					!isHouseAccount &&
+					!isGroup &&
 					data.actions.can_route &&
 					(data.routing_rules.length || routeTargets.length > 1)
 				"
@@ -1085,6 +1093,7 @@ import {
 	searchFolioItemsApi,
 	addRoutingRuleApi,
 	fetchHouseAccountFoliosApi,
+	fetchGroupMasterFoliosApi,
 	openHouseAccountFolioApi,
 	removeRoutingRuleApi,
 	takeDepositApi,
@@ -1154,6 +1163,8 @@ function money(amount) {
 
 // F12: house accounts share this workspace; post-stay folios need a reason for a late charge.
 const isHouseAccount = computed(() => Boolean(route.params.accountId));
+// A group block's master folio (R2-2): billed to the group, fed by its stays' routed charges.
+const isGroup = computed(() => Boolean(route.params.blockId));
 const lateCharge = computed(
 	() =>
 		(data.value?.folios || []).find((entry) => entry.folio.name === form.folio)?.folio
@@ -1634,6 +1645,8 @@ async function load() {
 	try {
 		data.value = isHouseAccount.value
 			? await fetchHouseAccountFoliosApi(route.params.accountId)
+			: isGroup.value
+			? await fetchGroupMasterFoliosApi(route.params.blockId)
 			: await fetchStayFoliosApi(route.params.stayId);
 		if (!form.folio || !postableFolios.value.some((e) => e.folio.name === form.folio)) {
 			resetForm();
@@ -1760,7 +1773,7 @@ async function rebuild(folio) {
 
 onMounted(load);
 onBeforeUnmount(() => clearTimeout(waitTimer));
-watch(() => [route.params.stayId, route.params.accountId], load);
+watch(() => [route.params.stayId, route.params.accountId, route.params.blockId], load);
 
 // The Information Folio print format, through Frappe's own print view and PDF download.
 const INFORMATION_FOLIO = "Information Folio";

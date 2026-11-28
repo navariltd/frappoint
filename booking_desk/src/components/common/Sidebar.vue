@@ -107,6 +107,21 @@ const NAVIGATION = {
 			activeWhen: ["HotelBookings", "HotelBooking"],
 		},
 		{
+			label: "Groups",
+			icon: "groups",
+			to: { name: "HotelGroups" },
+			activeWhen: ["HotelGroups", "HotelGroup"],
+			roles: [
+				"System Manager",
+				"Hospitality Manager",
+				"Front Desk Manager",
+				"Front Desk Agent",
+				"Reservations Agent",
+				"Revenue Manager",
+				"Hotel Accountant",
+			],
+		},
+		{
 			label: "Cashier",
 			icon: "point_of_sale",
 			to: { name: "Cashier" },

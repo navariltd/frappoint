@@ -35,6 +35,7 @@ from frappoint.vuna_hospitality.services import (
 	allowances,
 	deposits,
 	folio,
+	group_blocks,
 	guest_messages,
 	guest_register,
 	housekeeping,
@@ -827,6 +828,8 @@ def _shorten_stay(
 		room_share.departure_moved(stay, new_departure)
 	else:
 		_move_assignment_end(stay, new_departure)
+	# A group block's stay gives the nights back to the block (R2-2).
+	group_blocks.after_change(stay.hotel_booking)
 	folio.refresh_stay_pending(stay.name)
 	log_event(
 		STAY,
@@ -904,6 +907,10 @@ def _plan_departure_change(stay, new_departure) -> dict:
 			# The restrictions are checked for the whole stay, above, not for the added nights alone.
 			override_restrictions=True,
 			amendment=True,
+			# A group block's stay may use the block's rooms (R2-2).
+			extra_available=group_blocks.unpicked_nights(
+				group_blocks.block_of(stay.hotel_booking), stay.room_type, old, new_departure
+			),
 		)
 		plan.quote = q
 		plan.nights = len(q.nights)
@@ -1003,6 +1010,8 @@ def change_departure(stay_name: str, new_departure, override_reason: str | None 
 def _extend_stay(stay, plan) -> None:
 	q = plan.quote
 	shared = room_share.is_shared(stay.room_occupancy)
+	# A group block's stay takes the block's rooms first (R2-2).
+	group_blocks.free_for(stay.hotel_booking, stay.room_type, plan.old_departure, plan.new_departure)
 	if shared:
 		# A shared room (R2-1) takes only the nights it doesn't hold for another sharer already;
 		# a full night refuses it and the request rolls back.
@@ -1038,6 +1047,7 @@ def _extend_stay(stay, plan) -> None:
 	stay.save(ignore_permissions=True)
 	if not shared:
 		_move_assignment_end(stay, plan.new_departure)
+	group_blocks.after_change(stay.hotel_booking)
 	folio.refresh_stay_pending(stay.name)
 	log_event(
 		STAY,

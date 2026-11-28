@@ -261,6 +261,8 @@ doc_events = {
 # Hospitality inventory: functions that count demand (held/sold rooms) per room type and night.
 hospitality_inventory_demand_sources = [
 	"frappoint.vuna_hospitality.services.reservations.occupancy_demand",
+	# Rooms group blocks keep off general sale until they are picked up or released.
+	"frappoint.vuna_hospitality.services.group_blocks.block_demand",
 ]
 
 # Scheduled Tasks
@@ -280,6 +282,8 @@ scheduler_events = {
 		"frappoint.frappoint.scheduler.refresh_availability_counters.execute",
 		# Guest reminders before arrival and departure, and follow-ups after the stay.
 		"frappoint.vuna_hospitality.services.notifications.send_timed",
+		# Release group blocks' unpicked rooms at their cutoff, once the business date reaches it.
+		"frappoint.vuna_hospitality.services.group_blocks.release_due_blocks",
 	],
 	"daily": [
 		"frappoint.utils.purge_old_slots",

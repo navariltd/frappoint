@@ -224,7 +224,8 @@ def ensure_default_folio(stay_name: str) -> str:
 		return existing
 	folio = create_folio(STAY, stay_name, is_default=True)
 	frappe.db.set_value(STAY, stay_name, "default_folio", folio.name, update_modified=False)
-	refresh_pending(folio.name)
+	# Its nights, and those routed to a master folio, are pending from now on.
+	refresh_stay_pending(stay_name)
 	return folio.name
 
 
@@ -496,7 +497,9 @@ def post(
 	if tax_minor < 0 or tax_minor > gross_minor:
 		frappe.throw(_("The tax can't be negative or more than the amount."), PostingError)
 	guest = _stay_guest(folio_doc, stay_guest)
-	room = _room_snapshot(folio_doc.stay_reservation)
+	# A master folio has no stay of its own: its lines keep the stay that consumed them (R2-2).
+	consumer_stay = folio_doc.stay_reservation or guest.stay_reservation
+	room = _room_snapshot(consumer_stay)
 
 	gross = from_minor(gross_minor, currency)
 	doc = frappe.get_doc(
@@ -505,7 +508,7 @@ def post(
 			"docstatus": 1,
 			"property": folio_doc.property,
 			"guest_folio": folio_doc.name,
-			"stay_reservation": folio_doc.stay_reservation,
+			"stay_reservation": consumer_stay,
 			"hotel_booking": folio_doc.hotel_booking,
 			"direction": direction,
 			"transaction_type": code.transaction_type,
@@ -646,9 +649,21 @@ def _stay_guest(folio_doc, stay_guest: str | None) -> frappe._dict:
 	if not stay_guest:
 		return frappe._dict(name=None, guest_profile=None)
 	guest = _row(STAY_GUEST, stay_guest, ["name", "stay_reservation", "guest_profile"])
+	if guest and not folio_doc.stay_reservation and _master_folio_of(guest.stay_reservation, folio_doc):
+		return guest
 	if not guest or guest.stay_reservation != folio_doc.stay_reservation:
 		frappe.throw(_("Guest {0} is not part of this folio's stay.").format(stay_guest), PostingError)
 	return guest
+
+
+def _master_folio_of(stay_name: str, folio_doc) -> bool:
+	"""Whether a booking-level folio is the master folio of the stay's booking or group (R2-2)."""
+	from frappoint.vuna_hospitality.services.group_blocks import is_master_folio_for
+
+	if not folio_doc.hotel_booking:
+		return False
+	booking = frappe.db.get_value(STAY, stay_name, "hotel_booking")
+	return booking == folio_doc.hotel_booking or is_master_folio_for(stay_name, folio_doc.name)
 
 
 def _room_snapshot(stay_name: str | None) -> frappe._dict:
@@ -958,7 +973,18 @@ def refresh_pending(folio: str) -> None:
 	from frappoint.vuna_hospitality.services.routing import pending_by_folio
 
 	row = _row(FOLIO, folio, ["stay_reservation", "currency"])
-	pending = pending_by_folio(row.stay_reservation).get(folio, 0) if row.stay_reservation else 0
+	if row.stay_reservation:
+		pending = pending_by_folio(row.stay_reservation).get(folio, 0)
+	else:
+		# A master folio: the nights of the stays whose rules send charges to it (R2-2).
+		stays = set(
+			frappe.get_all(
+				"Charge Routing Rule",
+				filters={"target_folio": folio, "is_active": 1},
+				pluck="stay_reservation",
+			)
+		)
+		pending = sum(pending_by_folio(stay).get(folio, 0) for stay in stays)
 	frappe.db.set_value(
 		FOLIO, folio, "pending_total", from_minor(pending, row.currency), update_modified=False
 	)
@@ -966,6 +992,15 @@ def refresh_pending(folio: str) -> None:
 
 def refresh_stay_pending(stay_name: str) -> None:
 	for folio in stay_folios(stay_name):
+		refresh_pending(folio)
+	# A master folio the stay's charges are routed to (R2-2).
+	for folio in set(
+		frappe.get_all(
+			"Charge Routing Rule",
+			filters={"stay_reservation": stay_name, "is_active": 1},
+			pluck="target_folio",
+		)
+	) - set(stay_folios(stay_name)):
 		refresh_pending(folio)
 
 

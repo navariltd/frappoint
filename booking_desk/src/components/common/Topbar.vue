@@ -176,6 +176,18 @@ const pageMeta = {
 		description: "A stay's folios: charges, payments and settlement.",
 		tag: "Detail",
 	},
+	HotelGroups: {
+		sectionLabel: "Hotel",
+		title: "Groups",
+		description: "Rooms held for weddings, conferences and tours until their cutoff.",
+		tag: "List",
+	},
+	HotelGroup: {
+		sectionLabel: "Hotel",
+		title: "Groups",
+		description: "Rooms held for weddings, conferences and tours until their cutoff.",
+		tag: "List",
+	},
 	HotelHouseAccounts: {
 		sectionLabel: "Hotel",
 		title: "House Accounts",
