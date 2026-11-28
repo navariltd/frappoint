@@ -80,7 +80,16 @@ class ServiceTestCase(SettlementTestCase):
 		self._hospitality = hospitality_enabled(True)
 		self._hospitality.__enter__()
 		frappe.db.set_single_value("Hospitality Settings", "allow_room_charge_for_services", 1)
-		frappe.db.set_single_value("Service Appointment Settings", "appointment_confirmation", 0)
+		# The deposit rules the tests rely on, whatever the site's own settings are: a standalone
+		# appointment needs its full price paid to confirm, unless a test allows otherwise.
+		frappe.db.set_single_value(
+			"Service Appointment Settings",
+			{
+				"appointment_confirmation": 0,
+				"enable_partial_confirmation": 0,
+				"enable_appointment_confirmation_without_payment": 0,
+			},
+		)
 		self.provider = make_service_catalog(self.prop.company, self.currency)
 		self.customer = make_company_customer("HSP Test Spa Customer")
 		self.day = getdate(add_days(nowdate(), 2))
@@ -92,6 +101,10 @@ class ServiceTestCase(SettlementTestCase):
 	def tearDown(self):
 		self._hospitality.__exit__(None, None, None)
 		super().tearDown()
+		# The rollback restores the settings but not their cached copies, which every process on
+		# the site shares; drop them so the next test reads the database.
+		for doctype in ("Service Appointment Settings", "Hospitality Settings"):
+			frappe.clear_document_cache(doctype, doctype)
 
 	# ------------------------------------------------------------------ fixtures
 
