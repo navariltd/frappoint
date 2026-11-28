@@ -130,6 +130,9 @@ export const HOTEL_ENDPOINTS = {
 	bookFromGroupBlock: `${HOSPITALITY_API}.groups.book_from_group_block`,
 	openGroupMasterFolio: `${HOSPITALITY_API}.groups.open_group_master_folio`,
 	groupMasterFolios: `${HOSPITALITY_API}.folios.get_group_master_folios`,
+	previewRoomingList: `${HOSPITALITY_API}.groups.preview_rooming_list`,
+	applyRoomingList: `${HOSPITALITY_API}.groups.apply_rooming_list`,
+	roomingListTemplate: `${HOSPITALITY_API}.groups.rooming_list_template`,
 	guestMessages: `${HOSPITALITY_API}.guest_communication.get_guest_messages`,
 	takeMessage: `${HOSPITALITY_API}.guest_communication.take_message`,
 	closeMessage: `${HOSPITALITY_API}.guest_communication.close_message`,
@@ -772,3 +775,20 @@ export const openGroupMasterFolioApi = (block) =>
 	request(HOTEL_ENDPOINTS.openGroupMasterFolio, { block });
 export const fetchGroupMasterFoliosApi = (block) =>
 	request(HOTEL_ENDPOINTS.groupMasterFolios, { block });
+
+// Rooming lists (R2-3): a group's guests loaded into its block; checked first, then one transaction.
+export const previewRoomingListApi = (block, { rows, filename, content }) =>
+	request(HOTEL_ENDPOINTS.previewRoomingList, {
+		block,
+		rows: rows ? JSON.stringify(rows) : null,
+		filename: filename || null,
+		content: content || null,
+	});
+export const applyRoomingListApi = (block, rows, { placeValidOnly, overrideReason } = {}) =>
+	request(HOTEL_ENDPOINTS.applyRoomingList, {
+		block,
+		rows: JSON.stringify(rows),
+		place_valid_only: placeValidOnly ? 1 : 0,
+		override_reason: overrideReason || null,
+	});
+export const roomingListTemplateApi = () => request(HOTEL_ENDPOINTS.roomingListTemplate);

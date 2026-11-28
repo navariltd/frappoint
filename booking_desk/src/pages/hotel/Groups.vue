@@ -689,6 +689,15 @@
 						</ul>
 					</section>
 
+					<!-- The group's guest list, loaded in one go -->
+					<RoomingListPanel
+						v-if="tab === 'rooming'"
+						:block="block.name"
+						:can-book="actions.can_book"
+						:can-book-beyond="actions.can_book_beyond"
+						@loaded="onRoomingLoaded"
+					/>
+
 					<!-- The group's master folio -->
 					<section v-if="tab === 'folio'" class="space-y-3" aria-label="Master folio">
 						<div
@@ -771,6 +780,7 @@ import GuestPicker from "@/components/hotel/GuestPicker.vue";
 import HotelStatusBadge from "@/components/hotel/HotelStatusBadge.vue";
 import HotelUnavailable from "@/components/hotel/HotelUnavailable.vue";
 import LoadFailed from "@/components/hotel/LoadFailed.vue";
+import RoomingListPanel from "@/components/hotel/RoomingListPanel.vue";
 import { useActionBanner } from "@/composables/hotel/useActionBanner";
 import FolioWorkspace from "@/pages/hotel/FolioWorkspace.vue";
 import { useHotelStore } from "@/stores/hotel.store";
@@ -787,6 +797,7 @@ const FILTERS = [
 const TABS = [
 	{ key: "allotment", label: "Allotment" },
 	{ key: "stays", label: "Stays" },
+	{ key: "rooming", label: "Rooming list" },
 	{ key: "folio", label: "Master folio" },
 ];
 const STATUS_LABELS = {
@@ -1144,6 +1155,11 @@ async function setMasterCharges(value) {
 		() => updateGroupBlockApi(block.value.name, { master_charges: value }),
 		"Master folio routing changed"
 	);
+}
+
+function onRoomingLoaded(summary) {
+	if (summary) detail.value = summary;
+	loadList();
 }
 
 async function openMasterFolio() {
