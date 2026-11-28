@@ -131,6 +131,7 @@ def hold(
 	stays: list[dict],
 	booking: str | None = None,
 	booking_details: dict | None = None,
+	block_override_reason: str | None = None,
 ) -> dict:
 	"""Hold rooms for one or more stays on a new or existing booking: all of them or none.
 
@@ -138,14 +139,24 @@ def hold(
 	optionally `adults`, `children`, `eta`, `etd`, `notes`. A new booking needs
 	`booking_details["booking_source"]`. The held rooms are released if the hold isn't confirmed
 	within Hospitality Settings' hold expiry. Returns the booking summary.
+
+	A booking of a group block (R2-2) books from the block: each stay takes one of the block's rooms
+	on each of its nights, and a night the block has none left needs `block_override_reason` from a
+	manager.
 	"""
+	from frappoint.vuna_hospitality.services import group_blocks
+
 	if not stays:
 		frappe.throw(_("Add at least one stay to hold."))
 
 	prop = _get_open_property(property_name)
 	limits = _limits()
-	prepared = [_prepare_stay(property_name, prop, limits, stay) for stay in stays]
+	block = group_blocks.block_of(booking) if booking else (booking_details or {}).get("group_block")
+	prepared = [_prepare_stay(property_name, prop, limits, stay, block=block) for stay in stays]
 
+	# A block's rooms are freed for its stays first, under the block's lock; the inventory lock below
+	# then takes them, so nobody else can.
+	overflow = group_blocks.check_pickup(block, prepared, block_override_reason) if block else []
 	# Take the rooms first: this locks the inventory rows and fails before anything is written.
 	inventory.acquire_many(
 		[
@@ -161,8 +172,9 @@ def hold(
 		else _create_booking(property_name, booking_details or {})
 	)
 	expires_at = add_to_date(now_datetime(), minutes=limits.hold_minutes)
-	for p in prepared:
-		_create_stay(booking_doc, p, expires_at)
+	created = [_create_stay(booking_doc, p, expires_at) for p in prepared]
+	if block:
+		group_blocks.after_pickup(block, created, overflow)
 
 	refresh_booking(booking_doc.name)
 	return booking_summary(booking_doc.name)
@@ -188,9 +200,11 @@ def _limits():
 	)
 
 
-def _prepare_stay(property_name: str, prop, limits, stay: dict, amendment: bool = False):
+def _prepare_stay(
+	property_name: str, prop, limits, stay: dict, amendment: bool = False, block: str | None = None
+):
 	"""Check and quote one stay to hold. An `amendment` (an existing stay changed) isn't
-	held to the booking lead time."""
+	held to the booking lead time. A stay booked from a group `block` may use the block's rooms."""
 	stay = frappe._dict(stay)
 	for field in ("room_type", "rate_plan", "arrival", "departure", "lead_guest"):
 		if not stay.get(field):
@@ -231,6 +245,7 @@ def _prepare_stay(property_name: str, prop, limits, stay: dict, amendment: bool 
 		stay.get("child_ages"),
 		override_restrictions=bool(override_reason),
 		amendment=amendment,
+		extra_available=_block_rooms(block, stay.room_type, arrival, departure),
 	)
 	sold_out = next((night for night in stay_quote.nights if night.reason == SOLD_OUT), None)
 	if sold_out:
@@ -262,6 +277,14 @@ def _prepare_stay(property_name: str, prop, limits, stay: dict, amendment: bool 
 		policies=policies,
 		override_reason=override_reason if stay_quote.restrictions_overridden else None,
 	)
+
+
+def _block_rooms(block: str | None, room_type: str, arrival, departure) -> dict:
+	if not block:
+		return {}
+	from frappoint.vuna_hospitality.services.group_blocks import unpicked_nights
+
+	return unpicked_nights(block, room_type, arrival, departure)
 
 
 def _check_lead_guest(guest_profile: str) -> None:
@@ -299,6 +322,7 @@ def _create_booking(property_name: str, details: dict):
 		"external_reference",
 		"guarantee_type",
 		"notes",
+		"group_block",
 	)
 	values = {field: details.get(field) for field in allowed if details.get(field)}
 	if not values.get("sales_partner") and values.get("booker_customer"):
@@ -672,6 +696,10 @@ def reinstate(stay_name: str, reason: str) -> dict:
 		)
 
 	# Take the rooms first, under lock: this fails before anything is written if a night is full.
+	# A group block's stay takes the block's rooms first (R2-2).
+	from frappoint.vuna_hospitality.services import group_blocks
+
+	group_blocks.free_for(stay.hotel_booking, stay.room_type, arrival, departure)
 	inventory.acquire(stay.room_type, arrival, departure, kind=inventory.SOLD)
 	occupancy = _new(
 		OCCUPANCY,
@@ -729,6 +757,7 @@ def reinstate(stay_name: str, reason: str) -> dict:
 		ignore_permissions=True,
 	)
 	_reopen_folios(stay.name, reason)
+	group_blocks.after_change(stay.hotel_booking)
 	from frappoint.vuna_hospitality.services.deposits import reopen
 	from frappoint.vuna_hospitality.services.folio import refresh_stay_pending
 
@@ -871,6 +900,10 @@ def _release_occupancy(occupancy_name: str, to_state: str) -> None:
 		event_type="Allocation Changed",
 		ignore_permissions=True,
 	)
+	# A group block's stay gives its nights back to the block until they are released (R2-2).
+	from frappoint.vuna_hospitality.services.group_blocks import after_change
+
+	after_change(occupancy.hotel_booking)
 
 
 def _cancel_room_assignment(stay) -> None:

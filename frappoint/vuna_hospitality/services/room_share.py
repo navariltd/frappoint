@@ -225,7 +225,11 @@ def resize(occupancy: str) -> None:
 	nights = _span_nights(rows)
 	new_start, new_end = nights[0], max(getdate(row.end_date) for row in rows)
 	release, take = edge_ranges(old_start, old_end, new_start, new_end)
+	from frappoint.vuna_hospitality.services import group_blocks
+
 	for start, end in take:
+		# A group block's room takes the block's rooms first (R2-2).
+		group_blocks.free_for(doc.hotel_booking, doc.room_type, start, end)
 		inventory.acquire(doc.room_type, start, end, kind=kind)
 	for start, end in release:
 		inventory.release(doc.room_type, start, end, kind=kind)
@@ -241,6 +245,8 @@ def resize(occupancy: str) -> None:
 	)
 	doc.reload()
 	_fit_assignment(doc, rows, new_start, new_end)
+	if take or release:
+		group_blocks.after_change(doc.hotel_booking)
 
 
 def _fit_assignment(doc, rows: list, new_start, new_end) -> None:

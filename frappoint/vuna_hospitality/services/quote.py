@@ -107,13 +107,15 @@ def quote(
 	with_tax: bool = True,
 	override_restrictions: bool = False,
 	amendment: bool = False,
+	extra_available: dict | None = None,
 ) -> Quote:
 	"""Price one room type on one rate plan for the stay. Check `.offered` and `.reasons`.
 
 	`child_ages` are the children's ages on the arrival date; children without an age are priced in
 	the oldest child band. `override_restrictions` lists broken restrictions without refusing the
 	stay (the caller checks who may do that). An `amendment` (new nights for an existing stay)
-	isn't held to booking lead time.
+	isn't held to booking lead time. `extra_available` ({night: rooms}) are rooms kept off general
+	sale for this caller, such as a group block's unpicked allotment.
 	"""
 	arrival, departure = getdate(arrival), getdate(departure)
 	nights = nights_between(arrival, departure)
@@ -151,6 +153,7 @@ def quote(
 	for night in nights:
 		row = inventory.get((room.name, night))
 		available = cint(row["available"]) - cint(row["overbooking_limit"]) if row else 0
+		available += cint((extra_available or {}).get(night))
 		rate = rates.get(night)
 		reason = SOLD_OUT if available < 1 else NO_RATE if rate is None else None
 		line = QuoteNight(

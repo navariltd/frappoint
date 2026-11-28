@@ -20,7 +20,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, getdate
 
-from frappoint.vuna_hospitality.services import folio, inventory, notifications
+from frappoint.vuna_hospitality.services import folio, group_blocks, inventory, notifications
 from frappoint.vuna_hospitality.services.event_log import log_event
 from frappoint.vuna_hospitality.services.money import from_minor
 from frappoint.vuna_hospitality.services.reservations import (
@@ -120,7 +120,10 @@ def amend_stay(
 			"restriction_override_reason": restriction_override_reason,
 		},
 		amendment=True,
+		block=group_blocks.block_of(stay.hotel_booking),
 	)
+	# A group block's stay takes the block's rooms first, and gives back what it no longer needs.
+	group_blocks.free_for(stay.hotel_booking, prepared.room_type, prepared.arrival, prepared.departure)
 	inventory.acquire(prepared.room_type, prepared.arrival, prepared.departure, kind=kind)
 	quote = prepared.quote
 	create_rate_nights(stay.property, stay.name, quote)
@@ -141,6 +144,7 @@ def amend_stay(
 			MEMBERSHIP, membership, {"start_date": prepared.arrival, "end_date": prepared.departure}
 		)
 
+	group_blocks.after_change(stay.hotel_booking)
 	room_kept = _keep_or_release_room(stay, prepared)
 	_move_guest_windows(stay, prepared)
 	stay.flags[SERVICE_FLAG] = True
