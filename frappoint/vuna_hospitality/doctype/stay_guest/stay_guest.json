@@ -14,6 +14,7 @@
   "age_category",
   "guardian",
   "charge_privileges",
+  "rooming_reference",
   "times_section",
   "expected_arrival",
   "expected_departure",
@@ -119,6 +120,15 @@
    "label": "Charge Privileges",
    "options": "None\nRoom Charges\nAll",
    "default": "None"
+  },
+  {
+   "fieldname": "rooming_reference",
+   "fieldtype": "Data",
+   "label": "Rooming List Reference",
+   "read_only": 1,
+   "search_index": 1,
+   "length": 140,
+   "description": "The group's own reference for this guest on its rooming list; a later list with the same reference updates this guest instead of adding another."
   },
   {
    "fieldname": "times_section",
@@ -235,7 +245,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-11 14:00:00.000000",
+ "modified": "2026-11-29 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Stay Guest",
