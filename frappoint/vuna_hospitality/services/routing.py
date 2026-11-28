@@ -7,7 +7,9 @@ From highest to lowest precedence:
 2. A guest-specific rule: a **Charge Routing Rule** for one Stay Guest, "her spa goes to her own
    folio" (F15). It applies to the charges that guest consumed, such as their service appointments.
 3. A stay-level **Charge Routing Rule**: "room charges go to the company's folio".
-4. A company, group, or travel-agent template copied to the booking (Release 2).
+4. A company's or group's **Charge Routing Template**, copied to each of its stays as stay-level
+   rules when the stay is confirmed (R2-3): the charges it pays go to a folio of the stay billed
+   to the company, or to the group's master folio.
 5. The stay's default folio.
 
 Night audit (room nights, package components, levies), policy fees, and service appointments
@@ -147,6 +149,101 @@ def add_rule(
 	)
 	folio.refresh_stay_pending(stay.name)
 	return doc.name
+
+
+# --------------------------------------------------------------------------- templates (tier 4)
+
+TEMPLATE = "Charge Routing Template"
+
+
+def template_customer(stay_name: str) -> str | None:
+	"""The Customer whose billing agreement applies to the stay: its group block's account, else
+	the booking's booker Customer, when that Customer has an active template."""
+	booking = frappe.db.get_value(STAY, stay_name, "hotel_booking")
+	row = frappe.db.get_value("Hotel Booking", booking, ["booker_customer", "group_block"], as_dict=True)
+	if not row:
+		return None
+	candidates = []
+	if row.group_block:
+		candidates.append(frappe.db.get_value("Group Block", row.group_block, "customer"))
+	candidates.append(row.booker_customer)
+	for customer in candidates:
+		if customer and frappe.db.get_value(TEMPLATE, {"customer": customer, "is_active": 1}, "name"):
+			return customer
+	return None
+
+
+def apply_template(stay_name: str) -> list[str]:
+	"""Copy the company's or group's billing agreement to the stay as routing rules. The charges go
+	to the group's master folio when the stay was booked from that Customer's block and the folio is
+	open, else to a folio of the stay billed to the Customer (opened if needed). A rule the stay
+	already has for the same charges stays as staff set it. Returns the rules added."""
+	customer = template_customer(stay_name)
+	if not customer:
+		return []
+	template = frappe.get_doc(TEMPLATE, customer)
+	target = _template_folio(stay_name, customer, template.folio_label)
+	added = []
+	for row in template.rules:
+		try:
+			added.append(
+				add_rule(
+					stay_name,
+					target,
+					row.route,
+					charge_code=row.charge_code,
+					item_group=row.item_group,
+					notes=_("Billing agreement: {0}").format(customer),
+				)
+			)
+		except RoutingConflictError:
+			log_event(
+				STAY,
+				stay_name,
+				"Billing Agreement Rule Skipped",
+				data={"customer": customer, "route": row.route},
+			)
+	if added:
+		log_event(
+			STAY,
+			stay_name,
+			"Billing Agreement Applied",
+			data={"customer": customer, "folio": target, "rules": added},
+		)
+	return added
+
+
+def _template_folio(stay_name: str, customer: str, label: str | None) -> str:
+	booking = frappe.db.get_value(STAY, stay_name, "hotel_booking")
+	block = frappe.db.get_value("Hotel Booking", booking, "group_block")
+	if block:
+		master, block_customer = frappe.db.get_value("Group Block", block, ["master_folio", "customer"])
+		if (
+			master
+			and block_customer == customer
+			and frappe.db.get_value(folio.FOLIO, master, "status") in folio.POSTABLE_STATUSES
+		):
+			return master
+	existing = frappe.get_all(
+		folio.FOLIO,
+		filters={
+			"stay_reservation": stay_name,
+			"payee_customer": customer,
+			"status": ["in", list(folio.POSTABLE_STATUSES)],
+		},
+		pluck="name",
+		order_by="creation asc",
+		limit=1,
+	)
+	if existing:
+		return existing[0]
+	from frappoint.vuna_hospitality.services.settlement import add_folio
+
+	return add_folio(
+		stay_name,
+		label=label or frappe.db.get_value("Customer", customer, "customer_name"),
+		payee_customer=customer,
+	)
 
 
 def _is_master_folio(stay, target) -> bool:

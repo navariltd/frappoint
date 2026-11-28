@@ -177,7 +177,8 @@ def hold(
 		group_blocks.after_pickup(block, created, overflow)
 
 	refresh_booking(booking_doc.name)
-	return booking_summary(booking_doc.name)
+	# The stays this hold created, in the order asked for (a rooming list maps them to its rows).
+	return {**booking_summary(booking_doc.name), "created": created}
 
 
 def _get_open_property(property_name: str):
@@ -554,6 +555,10 @@ def confirm(stay_name: str) -> dict:
 	ensure_default_folio(stay.name)
 	# The deposit the policy asks for (F12), on the default folio.
 	create_for_stay(stay.name)
+	# The company's or group's billing agreement (R2-3): the charges it pays go to it.
+	from frappoint.vuna_hospitality.services.routing import apply_template
+
+	apply_template(stay.name)
 	refresh_booking(stay.hotel_booking)
 	_notify("Booking Confirmed", stay.name)
 	return booking_summary(stay.hotel_booking)
