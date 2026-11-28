@@ -89,8 +89,11 @@ def add_rule(
 	target = _row(
 		folio.FOLIO, target_folio, ["name", "stay_reservation", "hotel_booking", "status", "folio_label"]
 	)
-	if not target or target.stay_reservation != stay.name:
-		frappe.throw(_("Send charges to a folio of this stay."), RoutingError)
+	if not target or not (target.stay_reservation == stay.name or _is_master_folio(stay, target)):
+		frappe.throw(
+			_("Send charges to a folio of this stay, or to its booking's or group's master folio."),
+			RoutingError,
+		)
 	if target.status not in folio.POSTABLE_STATUSES:
 		frappe.throw(_("Folio {0} is {1}.").format(target.name, _(target.status)), RoutingError)
 
@@ -144,6 +147,15 @@ def add_rule(
 	)
 	folio.refresh_stay_pending(stay.name)
 	return doc.name
+
+
+def _is_master_folio(stay, target) -> bool:
+	"""A folio of the stay's own booking (a booking master folio) or its group block's (R2-2)."""
+	from frappoint.vuna_hospitality.services.group_blocks import is_master_folio_for
+
+	if target.stay_reservation:
+		return False
+	return target.hotel_booking == stay.hotel_booking or is_master_folio_for(stay.name, target.name)
 
 
 def remove_rule(rule: str, reason: str) -> None:
