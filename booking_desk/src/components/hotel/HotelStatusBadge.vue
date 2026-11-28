@@ -16,6 +16,8 @@ const badgeClass = computed(() => {
 	switch (props.status) {
 		case "Held":
 		case "Option":
+		case "Inquiry":
+		case "Tentative":
 		case "Settlement Pending":
 		case "Queued":
 		case "Running":
@@ -24,6 +26,7 @@ const badgeClass = computed(() => {
 		case "Post-Stay Open":
 			return "bg-tertiary-container text-on-tertiary-container";
 		case "Confirmed":
+		case "Definite":
 		case "Due In":
 		case "In House":
 		case "Open":

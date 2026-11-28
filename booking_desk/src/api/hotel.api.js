@@ -120,6 +120,16 @@ export const HOTEL_ENDPOINTS = {
 	shareRoom: `${HOSPITALITY_API}.reservations.share_room`,
 	setRoomShareMethod: `${HOSPITALITY_API}.reservations.set_room_share_method`,
 	separateRoomShare: `${HOSPITALITY_API}.reservations.separate_room_share`,
+	groupBlocks: `${HOSPITALITY_API}.groups.get_group_blocks`,
+	groupBlock: `${HOSPITALITY_API}.groups.get_group_block`,
+	createGroupBlock: `${HOSPITALITY_API}.groups.create_group_block`,
+	updateGroupBlock: `${HOSPITALITY_API}.groups.update_group_block`,
+	setGroupBlockAllotment: `${HOSPITALITY_API}.groups.set_group_block_allotment`,
+	setGroupBlockStatus: `${HOSPITALITY_API}.groups.set_group_block_status`,
+	releaseGroupBlock: `${HOSPITALITY_API}.groups.release_group_block`,
+	bookFromGroupBlock: `${HOSPITALITY_API}.groups.book_from_group_block`,
+	openGroupMasterFolio: `${HOSPITALITY_API}.groups.open_group_master_folio`,
+	groupMasterFolios: `${HOSPITALITY_API}.folios.get_group_master_folios`,
 	guestMessages: `${HOSPITALITY_API}.guest_communication.get_guest_messages`,
 	takeMessage: `${HOSPITALITY_API}.guest_communication.take_message`,
 	closeMessage: `${HOSPITALITY_API}.guest_communication.close_message`,
@@ -717,3 +727,48 @@ export const setRoomShareMethodApi = (stay, { method, percent, payer }) =>
 	});
 export const separateRoomShareApi = (stay, reason) =>
 	request(HOTEL_ENDPOINTS.separateRoomShare, { stay, reason });
+
+// Group blocks: rooms held for a group at a negotiated rate until a cutoff (R2-2).
+export const fetchGroupBlocksApi = (property, status) =>
+	request(HOTEL_ENDPOINTS.groupBlocks, { property, status: status || null });
+export const fetchGroupBlockApi = (block) => request(HOTEL_ENDPOINTS.groupBlock, { block });
+export const createGroupBlockApi = ({
+	property,
+	blockName,
+	startDate,
+	endDate,
+	ratePlan,
+	cutoffDate,
+	bookingSource,
+	allotment,
+	details,
+}) =>
+	request(HOTEL_ENDPOINTS.createGroupBlock, {
+		property,
+		block_name: blockName,
+		start_date: startDate,
+		end_date: endDate,
+		rate_plan: ratePlan,
+		cutoff_date: cutoffDate,
+		booking_source: bookingSource,
+		allotment: JSON.stringify(allotment || {}),
+		details: JSON.stringify(details || {}),
+	});
+export const updateGroupBlockApi = (block, values) =>
+	request(HOTEL_ENDPOINTS.updateGroupBlock, { block, values: JSON.stringify(values) });
+export const setGroupBlockAllotmentApi = (block, rows) =>
+	request(HOTEL_ENDPOINTS.setGroupBlockAllotment, { block, rows: JSON.stringify(rows) });
+export const setGroupBlockStatusApi = (block, status, reason) =>
+	request(HOTEL_ENDPOINTS.setGroupBlockStatus, { block, status, reason: reason || null });
+export const releaseGroupBlockApi = (block, reason) =>
+	request(HOTEL_ENDPOINTS.releaseGroupBlock, { block, reason });
+export const bookFromGroupBlockApi = (block, stays, overrideReason) =>
+	request(HOTEL_ENDPOINTS.bookFromGroupBlock, {
+		block,
+		stays: JSON.stringify(stays),
+		override_reason: overrideReason || null,
+	});
+export const openGroupMasterFolioApi = (block) =>
+	request(HOTEL_ENDPOINTS.openGroupMasterFolio, { block });
+export const fetchGroupMasterFoliosApi = (block) =>
+	request(HOTEL_ENDPOINTS.groupMasterFolios, { block });

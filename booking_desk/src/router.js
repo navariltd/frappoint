@@ -7,6 +7,7 @@ import { navigateTo } from "./utils";
 const HotelBookingsPage = () => import("@/pages/hotel/HotelBookings.vue");
 // Likewise for the front desk and a selected stay, and for house accounts and a selected account's folios.
 const HouseAccountsPage = () => import("@/pages/hotel/HouseAccounts.vue");
+const GroupsPage = () => import("@/pages/hotel/Groups.vue");
 const FrontDeskPage = () => import("@/pages/hotel/FrontDeskToday.vue");
 
 const routes = [
@@ -111,6 +112,19 @@ const routes = [
 		path: "/hotel/house-accounts/:accountId",
 		// The same page instance as the list: the account's folios open beside it.
 		component: HouseAccountsPage,
+		meta: { requiresLogin: true, workspace: HOTEL },
+	},
+	{
+		name: "HotelGroups",
+		path: "/hotel/groups",
+		component: GroupsPage,
+		meta: { requiresLogin: true, workspace: HOTEL },
+	},
+	{
+		name: "HotelGroup",
+		path: "/hotel/groups/:blockId",
+		// The same page instance as the list: the block opens beside it.
+		component: GroupsPage,
 		meta: { requiresLogin: true, workspace: HOTEL },
 	},
 	{
