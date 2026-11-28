@@ -9,7 +9,9 @@ from frappe.tests import IntegrationTestCase
 from frappoint.vuna_hospitality.services.event_log import log_event
 
 EXTRA_TEST_RECORD_DEPENDENCIES = []
-IGNORE_TEST_RECORD_DEPENDENCIES = ["User"]
+# The entries here are logged against a single DocType, with no property: Hotel Property's test
+# records (and, through its Company, ERPNext's bootstrap data) aren't needed.
+IGNORE_TEST_RECORD_DEPENDENCIES = ["User", "Hotel Property", "DocType"]
 
 
 class IntegrationTestHospitalityEventLog(IntegrationTestCase):

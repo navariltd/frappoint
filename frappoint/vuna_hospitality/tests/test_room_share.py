@@ -42,6 +42,8 @@ class RoomShareTestCase(IntegrationTestCase):
 	def tearDown(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback(save_point="room_share_test")
+		# The rollback restores the setting but not its cached copy.
+		frappe.clear_document_cache("Hospitality Settings", "Hospitality Settings")
 
 	def stay(self, first_name, arrival=None, nights=2, adults=1):
 		arrival = arrival or self.today
