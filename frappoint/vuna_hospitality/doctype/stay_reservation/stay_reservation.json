@@ -48,6 +48,7 @@
   "column_break_restriction",
   "restriction_override_reason",
   "restriction_override_by",
+  "block_overflow_reason",
   "history_section",
   "confirmed_at",
   "confirmed_by",
@@ -360,6 +361,14 @@
    "read_only": 1
   },
   {
+   "fieldname": "block_overflow_reason",
+   "fieldtype": "Small Text",
+   "label": "Booked Beyond the Block's Allotment",
+   "read_only": 1,
+   "depends_on": "block_overflow_reason",
+   "description": "Why a manager booked this stay on nights the group block had no rooms left; those nights come from general inventory."
+  },
+  {
    "fieldname": "history_section",
    "fieldtype": "Section Break",
    "label": "History",
@@ -445,7 +454,7 @@
    "group": "Billing"
   }
  ],
- "modified": "2026-11-16 10:00:00.000000",
+ "modified": "2026-11-29 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Stay Reservation",
