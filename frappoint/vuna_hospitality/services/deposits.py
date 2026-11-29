@@ -191,8 +191,12 @@ def take_deposit(
 	phone: str | None = None,
 	reference_no: str | None = None,
 	request_id: str | None = None,
+	tendered_amount=None,
+	rate=None,
+	rate_reason: str | None = None,
 ) -> str:
-	"""Take the deposit, or `amount` of it. Returns the Folio Payment (pending for M-Pesa)."""
+	"""Take the deposit, or `amount` of it. Returns the Folio Payment (pending for M-Pesa).
+	Foreign-currency cash (R2-5) takes `tendered_amount`; the deposit is credited what it converts to."""
 	from frappoint.vuna_hospitality.services import cashiering
 
 	doc = frappe.get_doc(DEPOSIT, deposit_name)
@@ -215,6 +219,9 @@ def take_deposit(
 		payer_customer=doc.payee_customer,
 		request_id=request_id,
 		guest_deposit=doc.name,
+		tendered_amount=tendered_amount,
+		rate=rate,
+		rate_reason=rate_reason,
 	)
 	refresh(doc.name)
 	return payment

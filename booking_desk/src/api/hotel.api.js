@@ -389,6 +389,9 @@ export const takePaymentApi = ({
 	phone,
 	referenceNo,
 	requestId,
+	tenderedAmount,
+	rate,
+	rateReason,
 }) =>
 	request(HOTEL_ENDPOINTS.takePayment, {
 		property,
@@ -398,6 +401,10 @@ export const takePaymentApi = ({
 		phone: phone || null,
 		reference_no: referenceNo || null,
 		request_id: requestId,
+		// Foreign-currency cash (R2-5): the amount tendered in the drawer's currency.
+		tendered_amount: tenderedAmount ?? null,
+		rate: rate ?? null,
+		rate_reason: rateReason || null,
 	});
 export const fetchPaymentApi = (payment) => request(HOTEL_ENDPOINTS.payment, { payment });
 export const cancelPaymentApi = (payment, reason) =>
@@ -415,6 +422,9 @@ export const takeDepositApi = ({
 	phone,
 	referenceNo,
 	requestId,
+	tenderedAmount,
+	rate,
+	rateReason,
 }) =>
 	request(HOTEL_ENDPOINTS.takeDeposit, {
 		deposit,
@@ -424,6 +434,9 @@ export const takeDepositApi = ({
 		phone: phone || null,
 		reference_no: referenceNo || null,
 		request_id: requestId,
+		tendered_amount: tenderedAmount ?? null,
+		rate: rate ?? null,
+		rate_reason: rateReason || null,
 	});
 export const waiveDepositApi = (deposit, reason) =>
 	request(HOTEL_ENDPOINTS.waiveDeposit, { deposit, reason });

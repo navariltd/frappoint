@@ -16,6 +16,15 @@ advance, then one Folio Payment Allocation and one credit Folio Transaction per 
 the key `pay:<payment entry>:<folio>`. At settlement (F11) the advance is reconciled against the
 folio's Sales Invoice. A refund is a Payment Entry (Pay) that references the original payment,
 with a debit line on each folio, keyed `refund:<payment entry>:<folio>`.
+
+**Foreign-currency cash** (decision D-8; plan R2-5). A Mode of Payment whose account is in another
+currency (a "Cash USD" drawer) takes that currency. The cashier enters the amount tendered; the
+rate comes from ERPNext's Currency Exchange on the business date (a cashier supervisor may set
+another with a reason), and the folio is credited the converted amount in the hotel's currency.
+The Payment Entry is multi-currency: the foreign cash account receives the amount tendered, the
+payer's receivable is credited the converted amount, and ERPNext handles exchange gain or loss.
+Each foreign drawer is counted in its own currency at shift close, and its variance posts at the
+business date's rate. Change and refunds are given in the hotel's currency.
 """
 
 import frappe
@@ -23,6 +32,7 @@ from erpnext.accounts.party import get_party_account
 from frappe import _
 from frappe.utils import flt, getdate, now_datetime, nowdate
 
+from frappoint.vuna_hospitality.constants import CASHIER_SUPERVISOR_ROLES
 from frappoint.vuna_hospitality.services import folio
 from frappoint.vuna_hospitality.services.event_log import log_event
 from frappoint.vuna_hospitality.services.money import from_minor, to_minor
@@ -111,9 +121,14 @@ def cash_mode_of_payment(company: str, property_name: str | None = None) -> str 
 	if property_name:
 		tenders = set(payment_options(property_name)["modes"])
 		modes = sorted(modes, key=lambda mode: mode not in tenders)
+	currency = frappe.db.get_value("Hotel Property", property_name, "currency") if property_name else None
 	for mode in modes:
-		if mode_account(mode, company, required=False):
-			return mode
+		if not mode_account(mode, company, required=False):
+			continue
+		# The float is in the hotel's currency, never in a foreign-currency drawer (R2-5).
+		if currency and mode_currency(mode, company) != currency:
+			continue
+		return mode
 	return None
 
 
@@ -129,6 +144,37 @@ def mode_account(mode_of_payment: str, company: str, required: bool = True) -> s
 	return account
 
 
+def mode_currency(mode_of_payment: str, company: str) -> str | None:
+	"""The currency of the mode's drawer: its account's currency in `company`."""
+	account = mode_account(mode_of_payment, company, required=False)
+	return frappe.get_cached_value("Account", account, "account_currency") if account else None
+
+
+def exchange_rate(property_name: str, currency: str) -> float:
+	"""Hotel currency per unit of `currency` on the business date, from ERPNext's Currency Exchange
+	(or its rate provider, if one is set up). 0 when there is none."""
+	from erpnext.setup.utils import get_exchange_rate
+
+	prop = _row("Hotel Property", property_name, ["currency", "business_date"])
+	if currency == prop.currency:
+		return 1.0
+	try:
+		return flt(get_exchange_rate(currency, prop.currency, prop.business_date)) or 0.0
+	except Exception:
+		# A provider that can't be reached is the same as no rate: a supervisor enters one.
+		frappe.clear_last_message()
+		return 0.0
+
+
+def _shift_mode_currencies(shift) -> dict[str, str]:
+	company = frappe.db.get_value("Hotel Property", shift.property, "company")
+	modes = {
+		row.mode_of_payment
+		for row in frappe.get_all(PAYMENT, filters={"cashier_shift": shift.name}, fields=["mode_of_payment"])
+	} | ({shift.float_mode_of_payment} - {None})
+	return {mode: mode_currency(mode, company) or shift.currency for mode in modes}
+
+
 def expected_totals(shift_name: str) -> dict[str, int]:
 	"""What the drawer should hold per Mode of Payment, in minor units: the float plus payments
 	received in the shift, less refunds paid out in it."""
@@ -139,12 +185,16 @@ def expected_totals(shift_name: str) -> dict[str, int]:
 	for row in frappe.get_all(
 		PAYMENT,
 		filters={"cashier_shift": shift_name, "status": RECEIVED},
-		fields=["mode_of_payment", "payment_type", "amount"],
+		fields=["mode_of_payment", "payment_type", "amount", "tendered_currency", "tendered_amount"],
 	):
 		sign = 1 if row.payment_type == RECEIVE else -1
-		totals[row.mode_of_payment] = totals.get(row.mode_of_payment, 0) + sign * to_minor(
-			row.amount, shift.currency
+		# A foreign drawer holds what was tendered, in its own currency.
+		amount, currency = (
+			(row.tendered_amount, row.tendered_currency)
+			if row.tendered_currency
+			else (row.amount, shift.currency)
 		)
+		totals[row.mode_of_payment] = totals.get(row.mode_of_payment, 0) + sign * to_minor(amount, currency)
 	return totals
 
 
@@ -168,9 +218,12 @@ def close_shift(shift_name: str, declared: dict, reasons: dict | None = None) ->
 	reasons = reasons or {}
 	expected = expected_totals(shift.name)
 	modes = sorted(set(expected) | {mode for mode in declared if mode})
+	company = frappe.db.get_value("Hotel Property", shift.property, "company")
 	counts, missing = [], []
 	for mode in modes:
-		declared_minor = to_minor(declared.get(mode) or 0, shift.currency)
+		# Each drawer is counted in its own currency (foreign-currency cash, R2-5).
+		currency = mode_currency(mode, company) or shift.currency
+		declared_minor = to_minor(declared.get(mode) or 0, currency)
 		variance = declared_minor - expected.get(mode, 0)
 		reason = (reasons.get(mode) or "").strip()
 		if variance and not reason:
@@ -178,9 +231,10 @@ def close_shift(shift_name: str, declared: dict, reasons: dict | None = None) ->
 		counts.append(
 			{
 				"mode_of_payment": mode,
-				"declared": from_minor(declared_minor, shift.currency),
-				"expected": from_minor(expected.get(mode, 0), shift.currency),
-				"variance": from_minor(variance, shift.currency),
+				"currency": currency,
+				"declared": from_minor(declared_minor, currency),
+				"expected": from_minor(expected.get(mode, 0), currency),
+				"variance": from_minor(variance, currency),
 				"variance_reason": reason or None,
 			}
 		)
@@ -230,7 +284,7 @@ def review_shift(shift_name: str, notes: str | None = None, handover_to: str | N
 
 
 def _post_variances(shift) -> str | None:
-	lines = [row for row in shift.counts if to_minor(row.variance, shift.currency)]
+	lines = [row for row in shift.counts if to_minor(row.variance, row.currency or shift.currency)]
 	if not lines:
 		return None
 	prop = _row(
@@ -244,24 +298,43 @@ def _post_variances(shift) -> str | None:
 			CashieringError,
 		)
 	accounts = []
+	multi_currency = False
 	for row in lines:
 		account = mode_account(row.mode_of_payment, prop.company)
 		amount = abs(flt(row.variance))
 		over = flt(row.variance) > 0
+		rate = 1.0
+		if row.currency and row.currency != shift.currency:
+			# A foreign drawer's variance, at the business date's rate (or the shift's last one).
+			rate = exchange_rate(shift.property, row.currency) or _last_shift_rate(
+				shift.name, row.mode_of_payment
+			)
+			if not rate:
+				frappe.throw(
+					_("No {0} exchange rate to post the {1} variance with. Add a Currency Exchange.").format(
+						row.currency, row.mode_of_payment
+					),
+					CashieringError,
+				)
+			multi_currency = True
+		base = from_minor(to_minor(amount * rate, shift.currency), shift.currency)
 		# Over: more money than expected, so the drawer's account gains it. Short: it lost it.
 		accounts.append(
 			{
 				"account": account,
+				"exchange_rate": rate,
 				"debit_in_account_currency": amount if over else 0,
 				"credit_in_account_currency": 0 if over else amount,
+				"debit": base if over else 0,
+				"credit": 0 if over else base,
 				"cost_center": prop.default_cost_center,
 			}
 		)
 		accounts.append(
 			{
 				"account": prop.cash_over_short_account,
-				"debit_in_account_currency": 0 if over else amount,
-				"credit_in_account_currency": amount if over else 0,
+				"debit_in_account_currency": 0 if over else base,
+				"credit_in_account_currency": base if over else 0,
 				"cost_center": prop.default_cost_center,
 				"user_remark": f"{row.mode_of_payment}: {row.variance_reason}",
 			}
@@ -273,12 +346,24 @@ def _post_variances(shift) -> str | None:
 			"company": prop.company,
 			"posting_date": getdate(shift.business_date) if shift.business_date else nowdate(),
 			"user_remark": _("Cash over/short for cashier shift {0}").format(shift.name),
+			"multi_currency": int(multi_currency),
 			"accounts": accounts,
 		}
 	)
 	journal.insert(ignore_permissions=True)
 	journal.submit()
 	return journal.name
+
+
+def _last_shift_rate(shift_name: str, mode_of_payment: str) -> float:
+	return flt(
+		frappe.db.get_value(
+			PAYMENT,
+			{"cashier_shift": shift_name, "mode_of_payment": mode_of_payment, "exchange_rate": [">", 0]},
+			"exchange_rate",
+			order_by="creation desc",
+		)
+	)
 
 
 # --------------------------------------------------------------------------- payments
@@ -343,8 +428,16 @@ def take_payment(
 	payer_customer: str | None = None,
 	request_id: str | None = None,
 	guest_deposit: str | None = None,
+	tendered_amount=None,
+	rate=None,
+	rate_reason: str | None = None,
 ) -> str:
 	"""Take one payment for one or more folios. Returns the Folio Payment.
+
+	A foreign-currency cash mode (R2-5) takes `tendered_amount` in its own currency: it converts at
+	the business date's Currency Exchange rate, or at `rate` set by a cashier supervisor with
+	`rate_reason`, and the folio (one, or splits adding up to the converted amount) is credited in
+	the hotel's currency.
 
 	`splits` is a list of {"folio", "amount"}. With a Mode of Payment the payment is received at
 	once. With a phone `payment_gateway` (M-Pesa) an STK push is sent and the payment waits for its
@@ -367,6 +460,11 @@ def take_payment(
 		frappe.throw(_("Choose how the guest pays."), CashieringError)
 	payment_charge_code(mode_of_payment)
 	payer = payer_customer or payer_for(rows[0]["guest_folio"])
+	foreign = _foreign_tender(
+		property_name, mode_of_payment, currency, rows, tendered_amount, rate, rate_reason
+	)
+	if foreign and payment_gateway:
+		frappe.throw(_("A phone payment is taken in the hotel's currency."), CashieringError)
 	total_minor = sum(to_minor(row["amount"], currency) for row in rows)
 
 	payment = _new(
@@ -387,14 +485,69 @@ def take_payment(
 			"currency": currency,
 			"reference_no": (reference_no or "").strip() or None,
 			"splits": rows,
+			**(foreign or {}),
 		},
 	)
-	log_event(PAYMENT, payment.name, "Payment Requested", to_status=PENDING, data={"splits": rows})
+	log_event(
+		PAYMENT,
+		payment.name,
+		"Payment Requested",
+		to_status=PENDING,
+		data={"splits": rows, **(foreign or {})},
+	)
 	if payment_gateway:
 		_request_phone_payment(payment)
 	else:
 		receive(payment.name)
 	return payment.name
+
+
+def _foreign_tender(
+	property_name, mode_of_payment, currency, rows, tendered_amount, rate, rate_reason
+) -> dict | None:
+	"""For a foreign-currency drawer: the amount tendered, the rate and the converted amount, with
+	the splits set to it. None for a tender in the hotel's currency."""
+	company = frappe.db.get_value("Hotel Property", property_name, "company")
+	tender = mode_currency(mode_of_payment, company) or currency
+	if tender == currency:
+		return None
+	tendered_minor = to_minor(tendered_amount or 0, tender)
+	if tendered_minor <= 0:
+		frappe.throw(_("Enter the amount tendered in {0}.").format(tender), CashieringError)
+	quoted = exchange_rate(property_name, tender)
+	chosen = flt(rate) if rate not in (None, "") else quoted
+	reason = (rate_reason or "").strip()
+	overridden = not quoted or abs(chosen - quoted) > 1e-9
+	if overridden:
+		if not set(CASHIER_SUPERVISOR_ROLES) & set(frappe.get_roles()):
+			raise frappe.PermissionError(
+				_("No {0} rate for today, or a different one: a cashier supervisor sets the rate.").format(
+					tender
+				)
+				if not quoted
+				else _("Only a cashier supervisor can use another rate than today's {0}.").format(quoted)
+			)
+		if not reason:
+			frappe.throw(_("Give the reason for this exchange rate."), CashieringError)
+	if chosen <= 0:
+		frappe.throw(_("Enter the {0} exchange rate.").format(tender), CashieringError)
+	tendered = from_minor(tendered_minor, tender)
+	converted_minor = to_minor(tendered * chosen, currency)
+	if len(rows) == 1:
+		rows[0]["amount"] = from_minor(converted_minor, currency)
+	elif sum(to_minor(row["amount"], currency) for row in rows) != converted_minor:
+		frappe.throw(
+			_("The folios' amounts must add up to {0} {1}, what {2} {3} comes to.").format(
+				currency, from_minor(converted_minor, currency), tender, tendered
+			),
+			CashieringError,
+		)
+	return {
+		"tendered_currency": tender,
+		"tendered_amount": tendered,
+		"exchange_rate": chosen,
+		"rate_override_reason": reason if overridden else None,
+	}
 
 
 def _validated_splits(property_name: str, splits, currency: str) -> list[dict]:
@@ -551,6 +704,9 @@ def _payment_entry(payment, payment_type: str) -> str:
 			"paid_to_account_type": details[paid_to][1],
 			"paid_amount": payment.amount,
 			"received_amount": payment.amount,
+			# Foreign-currency cash (R2-5): the drawer receives what was tendered, in its currency;
+			# the receivable is credited the converted amount.
+			**_foreign_amounts(payment, receive),
 			"reference_no": payment.reference_no or payment.name,
 			"reference_date": nowdate(),
 			"cost_center": frappe.db.get_value("Hotel Property", payment.property, "default_cost_center"),
@@ -560,6 +716,16 @@ def _payment_entry(payment, payment_type: str) -> str:
 	entry.insert(ignore_permissions=True)
 	entry.submit()
 	return entry.name
+
+
+def _foreign_amounts(payment, receive: bool) -> dict:
+	if not payment.get("tendered_currency") or not receive:
+		return {}
+	return {
+		"received_amount": payment.tendered_amount,
+		"source_exchange_rate": 1,
+		"target_exchange_rate": flt(payment.amount) / flt(payment.tendered_amount),
+	}
 
 
 def fail(payment_name: str, reason: str, status: str = FAILED) -> None:
@@ -622,6 +788,11 @@ def refund(
 		frappe.throw(_("Enter an amount to refund."), CashieringError)
 
 	mode = mode_of_payment or original.mode_of_payment
+	company = frappe.db.get_value("Hotel Property", original.property, "company")
+	if (mode_currency(mode, company) or currency) != currency:
+		frappe.throw(
+			_("Refunds are paid in {0}. Choose a {0} way to pay it back.").format(currency), CashieringError
+		)
 	code = payment_charge_code(mode)
 	total = sum(to_minor(row["amount"], currency) for row in rows)
 	payment = _new(
@@ -697,10 +868,14 @@ def shift_summary(shift_name: str, reveal: bool | None = None) -> dict:
 			"received_at",
 			"creation",
 			"refund_of",
+			"tendered_currency",
+			"tendered_amount",
+			"exchange_rate",
 		],
 		order_by="creation desc",
 	)
 	summary["payments"] = payments
+	summary["mode_currencies"] = _shift_mode_currencies(shift)
 	summary["modes"] = sorted(
 		{row.mode_of_payment for row in payments} | ({shift.float_mode_of_payment} - {None})
 	)
@@ -731,7 +906,18 @@ def payment_options(property_name: str) -> dict:
 			gateway = f"Mpesa-{name}"
 			if frappe.db.exists("Payment Gateway", gateway):
 				gateways.append({"name": gateway, "label": _("M-Pesa ({0})").format(name)})
-	return {"modes": modes, "phone_gateways": gateways}
+	currency = frappe.db.get_value("Hotel Property", property_name, "currency")
+	currencies = {mode: mode_currency(mode, company) or currency for mode in modes}
+	return {
+		"modes": modes,
+		"phone_gateways": gateways,
+		"currency": currency,
+		# Foreign-currency cash (R2-5): the drawer's currency and today's rate for each foreign mode.
+		"mode_currencies": currencies,
+		"rates": {
+			other: exchange_rate(property_name, other) for other in set(currencies.values()) - {currency}
+		},
+	}
 
 
 def folio_payments(folio_name: str) -> list[dict]:
@@ -747,7 +933,16 @@ def folio_payments(folio_name: str) -> list[dict]:
 		payment = _row(
 			PAYMENT,
 			row.folio_payment,
-			["mode_of_payment", "payment_type", "reference_no", "payer_name", "currency"],
+			[
+				"mode_of_payment",
+				"payment_type",
+				"reference_no",
+				"payer_name",
+				"currency",
+				"tendered_currency",
+				"tendered_amount",
+				"exchange_rate",
+			],
 		)
 		refunded = 0 if row.direction == DEBIT else _refunded_minor(row.name, payment.currency)
 		result.append(
