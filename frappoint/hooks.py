@@ -241,6 +241,11 @@ has_permission = {
 # ---------------
 # Hook on document methods and events
 doc_events = {
+	# Sample data (frappoint/sample_data): while it is being generated, every inserted document is
+	# logged so removing the sample deletes exactly what it made. Does nothing otherwise.
+	"*": {
+		"after_insert": "frappoint.sample_data.tracker.record",
+	},
 	# A cancelled or deleted commission Purchase Invoice makes its Sales Invoices payable again.
 	"Purchase Invoice": {
 		"on_cancel": "frappoint.frappoint.services.partner_commission.release_commission_invoices",
