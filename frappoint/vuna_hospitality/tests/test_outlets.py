@@ -5,7 +5,11 @@ from frappe.utils import flt
 
 from frappoint.vuna_hospitality.services import outlets, service_orders, settlement
 from frappoint.vuna_hospitality.tests.test_cashiering import leaf_account, make_mode
-from frappoint.vuna_hospitality.tests.test_settlement import FACIAL, SettlementTestCase
+from frappoint.vuna_hospitality.tests.test_settlement import (
+	FACIAL,
+	SettlementTestCase,
+	make_company_customer,
+)
 
 ROOM_POST = "HSP Test Room Post"
 MASSAGE = "HSP-TEST-DEEP-TISSUE"
@@ -62,7 +66,8 @@ class OutletTestCase(SettlementTestCase):
 				"doctype": "Sales Invoice",
 				"is_pos": 1,
 				"company": self.prop.company,
-				"customer": frappe.db.get_value("Customer", {}, "name"),
+				# The outlet's walk-in Customer: its own, so the test doesn't depend on others' data.
+				"customer": make_company_customer("HSP Test Outlet Walk-in"),
 				"currency": self.currency,
 				"posting_date": self.today,
 				"set_posting_time": 1,
