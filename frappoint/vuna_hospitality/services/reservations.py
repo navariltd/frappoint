@@ -46,6 +46,7 @@ RELEASED = "Released"
 INACTIVE_STAY_STATUSES = (CANCELLED, EXPIRED)
 CANCELLABLE_STAY_STATUSES = (HELD, CONFIRMED, "Due In")
 ACTIVE_ALLOCATIONS = (HELD, CONFIRMED)
+OVERNIGHT, DAY_USE = "Overnight", "Day Use"
 # A booking whose remaining stays are all finished is Closed.
 FINISHED_STAY_STATUSES = ("Checked Out", "No Show")
 
@@ -158,13 +159,18 @@ def hold(
 	# then takes them, so nobody else can.
 	overflow = group_blocks.check_pickup(block, prepared, block_override_reason) if block else []
 	# Take the rooms first: this locks the inventory rows and fails before anything is written.
-	inventory.acquire_many(
-		[
-			{"room_type": p.room_type, "arrival": p.arrival, "departure": p.departure, "quantity": 1}
-			for p in prepared
-		],
-		kind=inventory.HELD,
-	)
+	overnight = [p for p in prepared if not p.day_use]
+	if overnight:
+		inventory.acquire_many(
+			[
+				{"room_type": p.room_type, "arrival": p.arrival, "departure": p.departure, "quantity": 1}
+				for p in overnight
+			],
+			kind=inventory.HELD,
+		)
+	for p in prepared:
+		if p.day_use:
+			inventory.acquire_day_use(p.room_type, p.arrival)
 
 	booking_doc = (
 		_lock_booking(booking, property_name)
@@ -208,11 +214,14 @@ def _prepare_stay(
 	held to the booking lead time. A stay booked from a group `block` may use the block's rooms."""
 	stay = frappe._dict(stay)
 	for field in ("room_type", "rate_plan", "arrival", "departure", "lead_guest"):
-		if not stay.get(field):
+		if not stay.get(field) and not (field == "departure" and stay.get("stay_type") == DAY_USE):
 			frappe.throw(_("Each stay needs {0}.").format(_(field.replace("_", " "))), HoldRefusedError)
 
-	arrival, departure = getdate(stay.arrival), getdate(stay.departure)
-	nights = inventory.nights_between(arrival, departure)
+	day_use = stay.get("stay_type") == DAY_USE
+	arrival = getdate(stay.arrival)
+	# A day-use stay (R2-5) arrives and leaves on the same date, between times in the day-use window.
+	departure = arrival if day_use else getdate(stay.departure)
+	nights = [] if day_use else inventory.nights_between(arrival, departure)
 	business_date = getdate(prop.business_date)
 	if arrival < business_date:
 		frappe.throw(
@@ -247,6 +256,7 @@ def _prepare_stay(
 		override_restrictions=bool(override_reason),
 		amendment=amendment,
 		extra_available=_block_rooms(block, stay.room_type, arrival, departure),
+		day_use=day_use,
 	)
 	sold_out = next((night for night in stay_quote.nights if night.reason == SOLD_OUT), None)
 	if sold_out:
@@ -269,6 +279,11 @@ def _prepare_stay(
 		)
 
 	policies = _row("Rate Plan", stay.rate_plan, POLICY_FIELDS)
+	start_at = end_at = None
+	if day_use:
+		from frappoint.vuna_hospitality.services.stay_times import day_use_times
+
+		start_at, end_at = day_use_times(property_name, arrival, stay.get("start_time"), stay.get("end_time"))
 	return frappe._dict(
 		stay=stay,
 		quote=stay_quote,
@@ -277,6 +292,9 @@ def _prepare_stay(
 		departure=departure,
 		policies=policies,
 		override_reason=override_reason if stay_quote.restrictions_overridden else None,
+		day_use=day_use,
+		start_at=start_at,
+		end_at=end_at,
 	)
 
 
@@ -360,6 +378,7 @@ def _create_stay(booking, p, expires_at) -> str:
 			"start_date": p.arrival,
 			"end_date": p.departure,
 			"allocation_state": HELD,
+			"occupancy_type": DAY_USE if p.day_use else OVERNIGHT,
 			"hold_expires_at": expires_at,
 			"adults": adults,
 			"children": children,
@@ -378,7 +397,10 @@ def _create_stay(booking, p, expires_at) -> str:
 			"child_ages": frappe.as_json(q.child_ages) if q.child_ages else None,
 			"arrival_date": p.arrival,
 			"departure_date": p.departure,
-			"nights": len(q.nights),
+			"nights": 0 if p.day_use else len(q.nights),
+			"stay_type": DAY_USE if p.day_use else OVERNIGHT,
+			"start_datetime": p.start_at,
+			"end_datetime": p.end_at,
 			"room_type": q.room_type,
 			"rate_plan": q.rate_plan,
 			"room_occupancy": occupancy.name,
@@ -530,7 +552,9 @@ def confirm(stay_name: str) -> dict:
 		)
 
 	occupancy = frappe.get_doc(OCCUPANCY, stay.room_occupancy)
-	inventory.convert(occupancy.room_type, occupancy.start_date, occupancy.end_date)
+	# A day-use room (R2-5) is counted once, when it is held; it has no nights to move to sold.
+	if occupancy.occupancy_type != DAY_USE:
+		inventory.convert(occupancy.room_type, occupancy.start_date, occupancy.end_date)
 	transition(
 		occupancy,
 		CONFIRMED,
@@ -690,9 +714,10 @@ def reinstate(stay_name: str, reason: str) -> dict:
 			_("Stay {0} is {1} and can't be reinstated.").format(stay.name, _(stay.status))
 		)
 	business_date = getdate(frappe.db.get_value("Hotel Property", stay.property, "business_date"))
+	day_use = stay.stay_type == DAY_USE
 	arrival = max(getdate(stay.arrival_date), business_date)
-	departure = getdate(stay.departure_date)
-	if arrival >= departure:
+	departure = arrival if day_use else getdate(stay.departure_date)
+	if (day_use and getdate(stay.arrival_date) < business_date) or (not day_use and arrival >= departure):
 		frappe.throw(
 			_("Stay {0} ended on {1}. Make a new booking instead.").format(
 				stay.name, frappe.format(departure, "Date")
@@ -704,8 +729,11 @@ def reinstate(stay_name: str, reason: str) -> dict:
 	# A group block's stay takes the block's rooms first (R2-2).
 	from frappoint.vuna_hospitality.services import group_blocks
 
-	group_blocks.free_for(stay.hotel_booking, stay.room_type, arrival, departure)
-	inventory.acquire(stay.room_type, arrival, departure, kind=inventory.SOLD)
+	if day_use:
+		inventory.acquire_day_use(stay.room_type, arrival)
+	else:
+		group_blocks.free_for(stay.hotel_booking, stay.room_type, arrival, departure)
+		inventory.acquire(stay.room_type, arrival, departure, kind=inventory.SOLD)
 	occupancy = _new(
 		OCCUPANCY,
 		{
@@ -714,6 +742,7 @@ def reinstate(stay_name: str, reason: str) -> dict:
 			"room_type": stay.room_type,
 			"start_date": arrival,
 			"end_date": departure,
+			"occupancy_type": DAY_USE if day_use else OVERNIGHT,
 			"allocation_state": HELD,
 			"adults": stay.adults,
 			"children": stay.children,
@@ -731,7 +760,8 @@ def reinstate(stay_name: str, reason: str) -> dict:
 			"reason": "Initial",
 		},
 	)
-	_restore_nights(stay.name, arrival, departure)
+	# A day-use stay's one rate night is on its day.
+	_restore_nights(stay.name, arrival, add_days(departure, 1) if day_use else departure)
 	# A stay that left a shared room comes back alone, at its own rate.
 	from frappoint.vuna_hospitality.services.room_share import _restore_own_rate
 
@@ -750,7 +780,7 @@ def reinstate(stay_name: str, reason: str) -> dict:
 		updates={
 			"room_occupancy": occupancy.name,
 			"arrival_date": arrival,
-			"nights": len(nights),
+			"nights": 0 if day_use else len(nights),
 			"total_amount": from_minor(total_minor, stay.currency),
 			"average_rate": from_minor(total_minor // max(len(nights), 1), stay.currency),
 			"cancelled_at": None,
@@ -897,7 +927,10 @@ def _release_occupancy(occupancy_name: str, to_state: str) -> None:
 	if occupancy.allocation_state not in ACTIVE_ALLOCATIONS:
 		return
 	kind = inventory.HELD if occupancy.allocation_state == HELD else inventory.SOLD
-	inventory.release(occupancy.room_type, occupancy.start_date, occupancy.end_date, kind=kind)
+	if occupancy.occupancy_type == DAY_USE:
+		inventory.release_day_use(occupancy.room_type, occupancy.start_date)
+	else:
+		inventory.release(occupancy.room_type, occupancy.start_date, occupancy.end_date, kind=kind)
 	transition(
 		occupancy,
 		to_state,
@@ -1078,7 +1111,7 @@ def occupancy_demand(room_types: list[str], nights: list[date]) -> dict:
 	if not room_types or not nights:
 		return {}
 	wanted = set(nights)
-	demand: dict = defaultdict(lambda: {"held": 0, "sold": 0})
+	demand: dict = defaultdict(lambda: {"held": 0, "sold": 0, "day_use_sold": 0})
 	for row in frappe.get_all(
 		OCCUPANCY,
 		filters={
@@ -1094,6 +1127,20 @@ def occupancy_demand(room_types: list[str], nights: list[date]) -> dict:
 		for night in inventory.nights_between(row.start_date, row.end_date):
 			if night in wanted:
 				demand[(row.room_type, night)][field] += 1
+	# Day-use stays (R2-5) count on their day, apart from nights.
+	for row in frappe.get_all(
+		OCCUPANCY,
+		filters={
+			"room_type": ["in", list(room_types)],
+			"allocation_state": ["in", list(ACTIVE_ALLOCATIONS)],
+			"occupancy_type": DAY_USE,
+			"start_date": ["between", [min(nights), max(nights)]],
+		},
+		fields=["room_type", "start_date"],
+	):
+		day = getdate(row.start_date)
+		if day in wanted:
+			demand[(row.room_type, day)]["day_use_sold"] += 1
 	return dict(demand)
 
 
