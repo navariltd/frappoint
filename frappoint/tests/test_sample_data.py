@@ -28,11 +28,18 @@ FOOTPRINT = (
 	("GL Entry", {"company": COMPANY}),
 	("Account", {"company": COMPANY}),
 	("Sample Data Record", {}),
+	# Written outside the documents' own tables: availability counters and the search index.
+	("Resource Availability Counter", {}),
 )
 
 
 def footprint() -> dict:
-	return {doctype: frappe.db.count(doctype, filters) for doctype, filters in FOOTPRINT}
+	counts = {doctype: frappe.db.count(doctype, filters) for doctype, filters in FOOTPRINT}
+	counts["__global_search"] = frappe.db.sql(
+		"select count(*) from __global_search where name like %s or name like %s or content like %s",
+		("%Sample%", "FSAMPLE%", f"%{COMPANY}%"),
+	)[0][0]
+	return counts
 
 
 class SampleDataTestCase(IntegrationTestCase):
