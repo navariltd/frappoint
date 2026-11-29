@@ -133,6 +133,13 @@ export const HOTEL_ENDPOINTS = {
 	previewRoomingList: `${HOSPITALITY_API}.groups.preview_rooming_list`,
 	applyRoomingList: `${HOSPITALITY_API}.groups.apply_rooming_list`,
 	roomingListTemplate: `${HOSPITALITY_API}.groups.rooming_list_template`,
+	serviceOrders: `${HOSPITALITY_API}.service_orders.get_service_orders`,
+	orderableStays: `${HOSPITALITY_API}.service_orders.get_orderable_stays`,
+	createServiceOrder: `${HOSPITALITY_API}.service_orders.create_service_order`,
+	fulfilServiceOrder: `${HOSPITALITY_API}.service_orders.fulfil_service_order`,
+	cancelServiceOrder: `${HOSPITALITY_API}.service_orders.cancel_service_order`,
+	searchOrderItems: `${HOSPITALITY_API}.service_orders.search_order_items`,
+	orderItem: `${HOSPITALITY_API}.service_orders.get_order_item`,
 	guestMessages: `${HOSPITALITY_API}.guest_communication.get_guest_messages`,
 	takeMessage: `${HOSPITALITY_API}.guest_communication.take_message`,
 	closeMessage: `${HOSPITALITY_API}.guest_communication.close_message`,
@@ -792,3 +799,43 @@ export const applyRoomingListApi = (block, rows, { placeValidOnly, overrideReaso
 		override_reason: overrideReason || null,
 	});
 export const roomingListTemplateApi = () => request(HOTEL_ENDPOINTS.roomingListTemplate);
+
+// Guest Service Orders (R2-4): minibar, laundry, transport, room service and amenities.
+export const fetchServiceOrdersApi = (property, { status, orderType, stay } = {}) =>
+	request(HOTEL_ENDPOINTS.serviceOrders, {
+		property,
+		status: status || null,
+		order_type: orderType || null,
+		stay: stay || null,
+	});
+export const fetchOrderableStaysApi = (property) =>
+	request(HOTEL_ENDPOINTS.orderableStays, { property });
+export const createServiceOrderApi = ({
+	stay,
+	orderType,
+	lines,
+	requestedBy,
+	warehouse,
+	externalReference,
+	notes,
+	authorizationReason,
+	fulfilNow,
+}) =>
+	request(HOTEL_ENDPOINTS.createServiceOrder, {
+		stay,
+		order_type: orderType,
+		lines: JSON.stringify(lines),
+		requested_by: requestedBy || null,
+		warehouse: warehouse || null,
+		external_reference: externalReference || null,
+		notes: notes || null,
+		authorization_reason: authorizationReason || null,
+		fulfil_now: fulfilNow ? 1 : 0,
+	});
+export const fulfilServiceOrderApi = (order) =>
+	request(HOTEL_ENDPOINTS.fulfilServiceOrder, { order });
+export const cancelServiceOrderApi = (order, reason) =>
+	request(HOTEL_ENDPOINTS.cancelServiceOrder, { order, reason });
+export const searchOrderItemsApi = (text) => request(HOTEL_ENDPOINTS.searchOrderItems, { text });
+export const fetchOrderItemApi = (property, item) =>
+	request(HOTEL_ENDPOINTS.orderItem, { property, item });

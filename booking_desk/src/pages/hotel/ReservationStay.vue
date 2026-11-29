@@ -667,12 +667,24 @@
 					>
 						<div class="flex items-center justify-between">
 							<h2 class="text-[15px] font-semibold">Folios</h2>
-							<RouterLink
-								v-if="actions.can_view_folios"
-								:to="{ name: 'HotelFolios', params: { stayId: stay.name } }"
-								class="text-[12px] font-semibold text-primary"
-								>Open folios →</RouterLink
-							>
+							<span class="flex gap-3">
+								<!-- Minibar, laundry, transport and room service (R2-4) -->
+								<RouterLink
+									v-if="['In House', 'Due Out'].includes(stay.status)"
+									:to="{
+										name: 'HotelServiceOrders',
+										query: { stay: stay.name },
+									}"
+									class="text-[12px] font-semibold text-primary"
+									>Service orders →</RouterLink
+								>
+								<RouterLink
+									v-if="actions.can_view_folios"
+									:to="{ name: 'HotelFolios', params: { stayId: stay.name } }"
+									class="text-[12px] font-semibold text-primary"
+									>Open folios →</RouterLink
+								>
+							</span>
 						</div>
 						<ul class="divide-y divide-outline-variant text-[13px]">
 							<li

@@ -176,6 +176,13 @@ const pageMeta = {
 		description: "A stay's folios: charges, payments and settlement.",
 		tag: "Detail",
 	},
+	HotelServiceOrders: {
+		sectionLabel: "Hotel",
+		title: "Service Orders",
+		description:
+			"Minibar, laundry, transport and room service, charged to the room when delivered.",
+		tag: "List",
+	},
 	HotelGroups: {
 		sectionLabel: "Hotel",
 		title: "Groups",

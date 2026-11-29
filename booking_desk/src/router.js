@@ -128,6 +128,12 @@ const routes = [
 		meta: { requiresLogin: true, workspace: HOTEL },
 	},
 	{
+		name: "HotelServiceOrders",
+		path: "/hotel/service-orders",
+		component: () => import("@/pages/hotel/ServiceOrders.vue"),
+		meta: { requiresLogin: true, workspace: HOTEL },
+	},
+	{
 		name: "HousekeepingBoard",
 		path: "/hotel/housekeeping",
 		component: () => import("@/pages/hotel/HousekeepingBoard.vue"),
