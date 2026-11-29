@@ -124,7 +124,12 @@ app_include_js = ["/assets/frappoint/booking_desk/booking_desk.bundle.js"]
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {"Sales Partner": "public/js/sales_partner.js"}
+doctype_js = {
+	"Sales Partner": "public/js/sales_partner.js",
+	# Generate and remove sample data (frappoint/sample_data).
+	"Booking Desk Settings": "public/js/sample_data.js",
+	"Hospitality Settings": "public/js/sample_data.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
