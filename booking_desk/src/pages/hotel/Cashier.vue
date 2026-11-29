@@ -137,6 +137,9 @@
 							<span class="text-[13px]">{{ mode }}</span>
 							<label class="text-[12px] text-on-surface-variant">
 								Counted
+								<template v-if="modeCurrency(mode)"
+									>({{ modeCurrency(mode) }})</template
+								>
 								<input
 									v-model.number="declared[mode]"
 									type="number"
@@ -320,6 +323,17 @@ const blocked = computed(() => {
 	if (!hotel.properties.length) return "You don't have access to any active hotel property.";
 	return "";
 });
+
+/** A foreign-currency drawer's currency (R2-5): it is counted in that currency. */
+function modeCurrency(mode) {
+	const currencies = {
+		...(data.value?.options?.mode_currencies || {}),
+		...(shift.value?.mode_currencies || {}),
+	};
+	const currency = currencies[mode];
+	const own = data.value?.options?.currency || hotel.currentProperty?.currency;
+	return currency && currency !== own ? currency : "";
+}
 
 function money(amount) {
 	return formatMoney(amount, hotel.currentProperty?.currency);

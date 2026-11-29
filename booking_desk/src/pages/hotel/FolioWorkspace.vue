@@ -173,10 +173,27 @@
 						Reference
 						<input v-model="deposit.reference" class="folio-input" />
 					</label>
+					<label v-if="depositForeign" class="text-[12px] text-on-surface-variant">
+						Tendered ({{ depositForeign }}, at
+						{{ todaysRate(depositForeign) || "no rate today" }})
+						<input
+							v-model.number="deposit.tendered"
+							type="number"
+							min="0"
+							step="0.01"
+							class="folio-input"
+						/>
+					</label>
 					<button
 						type="submit"
 						class="rounded-lg bg-primary text-on-primary px-4 py-2 text-[13px] font-semibold disabled:opacity-50"
-						:disabled="busy || !(deposit.amount > 0) || !deposit.tender"
+						:disabled="
+							busy ||
+							!deposit.tender ||
+							(depositForeign
+								? !(deposit.tendered > 0 && todaysRate(depositForeign))
+								: !(deposit.amount > 0))
+						"
 					>
 						Take deposit
 					</button>
@@ -411,6 +428,42 @@
 								class="folio-input"
 							/>
 						</label>
+						<!-- Foreign-currency cash (R2-5): tendered in the drawer's currency -->
+						<template v-if="payForeign">
+							<label class="text-[12px] text-on-surface-variant">
+								Tendered ({{ payForeign }})
+								<input
+									v-model.number="pay.tendered"
+									type="number"
+									min="0"
+									step="0.01"
+									class="folio-input"
+								/>
+							</label>
+							<label class="text-[12px] text-on-surface-variant">
+								Rate ({{ hotelCurrency }} per {{ payForeign }})
+								<input
+									v-model.number="pay.rate"
+									type="number"
+									min="0"
+									step="0.000001"
+									class="folio-input"
+								/>
+							</label>
+							<label
+								v-if="payRateChanged"
+								class="text-[12px] text-on-surface-variant md:col-span-3"
+							>
+								{{
+									todaysRate(payForeign)
+										? `Today's rate is ${todaysRate(
+												payForeign
+										  )}. Why another (supervisor)?`
+										: `No ${payForeign} rate for today. Why this one (supervisor)?`
+								}}
+								<input v-model="pay.rateReason" class="folio-input" />
+							</label>
+						</template>
 						<label v-else class="text-[12px] text-on-surface-variant">
 							Reference (slip or transfer number)
 							<input v-model="pay.reference" class="folio-input" />
@@ -419,11 +472,23 @@
 					<div class="flex items-center justify-between">
 						<p class="text-[13px]">
 							Total <b>{{ money(payTotal) }}</b>
+							<span
+								v-if="payForeign && pay.tendered"
+								class="text-on-surface-variant"
+							>
+								· {{ payForeign }} {{ pay.tendered }} at {{ pay.rate || "?" }}
+							</span>
 						</p>
 						<button
 							type="submit"
 							class="rounded-lg bg-primary text-on-primary px-4 py-2 text-[13px] font-semibold disabled:opacity-50"
-							:disabled="busy || payTotal <= 0 || !pay.tender"
+							:disabled="
+								busy ||
+								payTotal <= 0 ||
+								!pay.tender ||
+								(payForeign && !(pay.tendered > 0 && pay.rate > 0)) ||
+								(payRateChanged && !pay.rateReason.trim())
+							"
 						>
 							{{ isPhoneTender ? "Send payment request" : "Take payment" }}
 						</button>
@@ -1013,6 +1078,11 @@
 							<span>
 								{{ payment.direction === "Debit" ? "Refund" : "Payment" }} ·
 								{{ payment.mode_of_payment }}
+								<template v-if="payment.tendered_currency">
+									({{ payment.tendered_currency }}
+									{{ payment.tendered_amount }} at
+									{{ payment.exchange_rate }})</template
+								>
 								<span class="text-on-surface-variant">
 									· {{ payment.folio_payment }}
 									<template v-if="payment.reference_no">
@@ -1172,7 +1242,14 @@ const lateCharge = computed(
 );
 
 // Deposit (F12): taken like a payment, on the stay's default folio.
-const deposit = reactive({ amount: null, tender: "", phone: "", reference: "", requestId: "" });
+const deposit = reactive({
+	amount: null,
+	tender: "",
+	phone: "",
+	reference: "",
+	requestId: "",
+	tendered: null,
+});
 const depositOpen = computed(() =>
 	["Requested", "Partly Paid"].includes(data.value?.deposit?.status)
 );
@@ -1196,7 +1273,9 @@ async function takeDeposit() {
 	const tender = tenders.value.find((option) => option.value === deposit.tender);
 	const phone = deposit.tender.startsWith("gateway:");
 	const answer = await ask({
-		title: `Take a deposit of ${money(deposit.amount)} by ${tender?.label}?`,
+		title: depositForeign.value
+			? `Take a deposit of ${depositForeign.value} ${deposit.tendered} by ${tender?.label}?`
+			: `Take a deposit of ${money(deposit.amount)} by ${tender?.label}?`,
 		message: phone
 			? `A payment request goes to ${deposit.phone}. The deposit is received when the guest approves it.`
 			: "The deposit is received now, as an advance for the stay.",
@@ -1215,6 +1294,7 @@ async function takeDeposit() {
 			phone: deposit.phone,
 			referenceNo: deposit.reference,
 			requestId: deposit.requestId,
+			tenderedAmount: depositForeign.value ? deposit.tendered : null,
 		});
 	});
 	if (!result) return; // failed: the same request id is kept for a retry
@@ -1289,7 +1369,46 @@ const pay = reactive({
 	phone: "",
 	reference: "",
 	requestId: newRequestId(),
+	// Foreign-currency cash (R2-5).
+	tendered: null,
+	rate: null,
+	rateReason: "",
 });
+const hotelCurrency = computed(
+	() => data.value?.payment_options?.currency || data.value?.stay?.currency
+);
+/** The drawer's currency when it isn't the hotel's: a foreign-currency cash mode. */
+function foreignOf(tender) {
+	const options = data.value?.payment_options;
+	if (!options || !tender?.startsWith("mode:")) return null;
+	const currency = options.mode_currencies?.[tender.slice(5)];
+	return currency && currency !== options.currency ? currency : null;
+}
+const todaysRate = (currency) => data.value?.payment_options?.rates?.[currency] || 0;
+const payForeign = computed(() => foreignOf(pay.tender));
+const depositForeign = computed(() => foreignOf(deposit.tender));
+const payRateChanged = computed(
+	() =>
+		Boolean(payForeign.value) && Number(pay.rate || 0) !== Number(todaysRate(payForeign.value))
+);
+// One folio takes the converted amount; with several, the cashier splits it.
+watch(
+	() => [pay.tender, pay.tendered, pay.rate],
+	() => {
+		if (!payForeign.value) return;
+		const folios = Object.keys(pay.amounts);
+		if (folios.length === 1 && pay.tendered > 0 && pay.rate > 0) {
+			pay.amounts[folios[0]] = Math.round(pay.tendered * pay.rate * 100) / 100;
+		}
+	}
+);
+watch(
+	() => pay.tender,
+	() => {
+		pay.rate = payForeign.value ? todaysRate(payForeign.value) || null : null;
+		pay.rateReason = "";
+	}
+);
 const waiting = ref(null);
 let waitTimer = null;
 
@@ -1318,6 +1437,8 @@ function resetPayment() {
 	);
 	pay.reference = "";
 	pay.requestId = newRequestId();
+	pay.tendered = null;
+	pay.rateReason = "";
 	if (!tenders.value.some((tender) => tender.value === pay.tender)) {
 		pay.tender = tenders.value[0]?.value || "";
 	}
@@ -1326,7 +1447,11 @@ function resetPayment() {
 async function takePayment() {
 	const tender = tenders.value.find((option) => option.value === pay.tender);
 	const answer = await ask({
-		title: `Take ${money(payTotal.value)} by ${tender?.label}?`,
+		title: payForeign.value
+			? `Take ${payForeign.value} ${pay.tendered} (${money(payTotal.value)} at ${
+					pay.rate
+			  }) by ${tender?.label}?`
+			: `Take ${money(payTotal.value)} by ${tender?.label}?`,
 		message: isPhoneTender.value
 			? `A payment request goes to ${pay.phone}. The folios are credited when the guest approves it.`
 			: "The folios are credited now.",
@@ -1349,6 +1474,9 @@ async function takePayment() {
 			phone: pay.phone,
 			referenceNo: pay.reference,
 			requestId: pay.requestId,
+			tenderedAmount: payForeign.value ? pay.tendered : null,
+			rate: payForeign.value ? pay.rate : null,
+			rateReason: payRateChanged.value ? pay.rateReason.trim() : null,
 		});
 	});
 	if (!result) return; // failed: the same request id is kept for a retry
