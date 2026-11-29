@@ -16,7 +16,11 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-    name: Server
+      matrix:
+        # Each build runs its share of the test files on its own site and database; Frappe splits
+        # them by test count (`run-parallel-tests`).
+        build: [1, 2]
+    name: Server (${{ matrix.build }})
 
     services:
       redis-cache:
@@ -107,7 +111,12 @@ jobs:
           bench setup requirements --dev
           bench new-site --db-root-password root --admin-password admin test_site
           bench --site test_site install-app frappoint
-          bench build
+        env:
+          CI: 'Yes'
+
+      - name: Build assets
+        working-directory: /home/runner/frappe-bench
+        run: bench build
         env:
           CI: 'Yes'
 
@@ -115,6 +124,6 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
-          bench --site test_site run-tests --app frappoint
+          bench --site test_site run-parallel-tests --app frappoint --total-builds 2 --build-number ${{ matrix.build }}
         env:
           TYPE: server
