@@ -10,7 +10,11 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from frappoint.vuna_hospitality.constants import RESERVATION_MANAGER_ROLES, RESERVATION_ROLES
+from frappoint.vuna_hospitality.constants import (
+	OVERBOOKING_ROLES,
+	RESERVATION_MANAGER_ROLES,
+	RESERVATION_ROLES,
+)
 from frappoint.vuna_hospitality.services import reservations, restrictions
 from frappoint.vuna_hospitality.services.feature_flag import require_hospitality
 from frappoint.vuna_hospitality.services.inventory import run_with_inventory_retry
@@ -63,6 +67,8 @@ def get_booking_desk_context() -> dict:
 		"can_book": bool(set(frappe.get_roles()) & set(RESERVATION_ROLES)),
 		# F13: may book against a restriction, with a reason.
 		"can_override_restrictions": restrictions.can_override(),
+		# R2-6: may book a sold-out room type into its overbooking limit, with a reason.
+		"can_overbook": bool(set(frappe.get_roles()) & set(OVERBOOKING_ROLES)),
 	}
 
 

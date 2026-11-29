@@ -26,7 +26,11 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_to_date, cint, get_datetime, getdate, now_datetime
 
-from frappoint.vuna_hospitality.constants import FOLIO_MANAGER_ROLES, RESERVATION_MANAGER_ROLES
+from frappoint.vuna_hospitality.constants import (
+	FOLIO_MANAGER_ROLES,
+	OVERBOOKING_ROLES,
+	RESERVATION_MANAGER_ROLES,
+)
 from frappoint.vuna_hospitality.services import inventory
 from frappoint.vuna_hospitality.services.event_log import log_event
 from frappoint.vuna_hospitality.services.feature_flag import hospitality_job
@@ -144,6 +148,9 @@ def hold(
 	A booking of a group block (R2-2) books from the block: each stay takes one of the block's rooms
 	on each of its nights, and a night the block has none left needs `block_override_reason` from a
 	manager.
+
+	A stay with `overbooking_reason` (R2-6) is booked into its room type's overbooking limit when it
+	is sold out: a manager's decision, recorded on the stay.
 	"""
 	from frappoint.vuna_hospitality.services import group_blocks
 
@@ -159,15 +166,18 @@ def hold(
 	# then takes them, so nobody else can.
 	overflow = group_blocks.check_pickup(block, prepared, block_override_reason) if block else []
 	# Take the rooms first: this locks the inventory rows and fails before anything is written.
-	overnight = [p for p in prepared if not p.day_use]
-	if overnight:
-		inventory.acquire_many(
-			[
-				{"room_type": p.room_type, "arrival": p.arrival, "departure": p.departure, "quantity": 1}
-				for p in overnight
-			],
-			kind=inventory.HELD,
-		)
+	# Overbooked stays (R2-6) are the only ones the overbooking limit counts for.
+	for overbook in (False, True):
+		batch = [p for p in prepared if not p.day_use and bool(p.overbooking_reason) == overbook]
+		if batch:
+			inventory.acquire_many(
+				[
+					{"room_type": p.room_type, "arrival": p.arrival, "departure": p.departure, "quantity": 1}
+					for p in batch
+				],
+				kind=inventory.HELD,
+				allow_overbooking=overbook,
+			)
 	for p in prepared:
 		if p.day_use:
 			inventory.acquire_day_use(p.room_type, p.arrival)
@@ -238,6 +248,13 @@ def _prepare_stay(
 		)
 
 	_check_lead_guest(stay.lead_guest)
+	# Booking into the overbooking limit (R2-6) is a manager's decision, with a reason.
+	overbooking_reason = (stay.get("overbooking_reason") or "").strip() or None
+	if overbooking_reason:
+		if day_use:
+			frappe.throw(_("Day-use rooms can't be overbooked."), HoldRefusedError)
+		if not set(OVERBOOKING_ROLES) & set(frappe.get_roles()):
+			raise frappe.PermissionError(_("Only a manager can overbook a room type."))
 	# Booking against a restriction (F13) needs the right role and a reason.
 	override_reason = (stay.get("restriction_override_reason") or "").strip() or None
 	if override_reason:
@@ -257,6 +274,7 @@ def _prepare_stay(
 		amendment=amendment,
 		extra_available=_block_rooms(block, stay.room_type, arrival, departure),
 		day_use=day_use,
+		allow_overbooking=bool(overbooking_reason),
 	)
 	sold_out = next((night for night in stay_quote.nights if night.reason == SOLD_OUT), None)
 	if sold_out:
@@ -292,6 +310,7 @@ def _prepare_stay(
 		departure=departure,
 		policies=policies,
 		override_reason=override_reason if stay_quote.restrictions_overridden else None,
+		overbooking_reason=overbooking_reason,
 		day_use=day_use,
 		start_at=start_at,
 		end_at=end_at,
@@ -414,6 +433,11 @@ def _create_stay(booking, p, expires_at) -> str:
 			**{field: p.policies.get(field) for field in POLICY_FIELDS},
 			**{f"{field}_snapshot": _policy_snapshot(p.policies.get(field)) for field in POLICY_FIELDS},
 			**_override_fields(p),
+			**(
+				{"overbooking_reason": p.overbooking_reason, "overbooked_by": frappe.session.user}
+				if p.get("overbooking_reason")
+				else {}
+			),
 		},
 	)
 	from frappoint.vuna_hospitality.services.front_desk import add_primary_guest
@@ -454,6 +478,15 @@ def _create_stay(booking, p, expires_at) -> str:
 			"Restriction Overridden",
 			reason=p.override_reason,
 			data={"restrictions": [item["reason"] for item in q.restrictions]},
+			property_name=booking.property,
+		)
+	if p.get("overbooking_reason"):
+		log_event(
+			STAY,
+			reservation.name,
+			"Overbooking Authorised",
+			reason=p.overbooking_reason,
+			data={"room_type": q.room_type, "arrival": str(p.arrival), "departure": str(p.departure)},
 			property_name=booking.property,
 		)
 	return reservation.name
@@ -602,12 +635,14 @@ def cancel(
 	waive_fee: bool = False,
 	waive_reason: str | None = None,
 	charge_fee: bool = True,
+	notify: bool = True,
 ) -> dict:
 	"""Cancel a held or confirmed stay and give its rooms back. Cancelling twice changes nothing.
 
 	A confirmed stay cancelled inside its policy's penalty window is charged the cancellation fee
 	(F12); a Front Desk Manager may `waive_fee` with a reason. A deposit pays the fee and only the
-	excess is refunded. `charge_fee=False` is for the system releasing an unpaid deposit's stay.
+	excess is refunded. `charge_fee=False` is for the system releasing an unpaid deposit's stay,
+	and for a guest the hotel relocates (R2-6), who also gets no cancellation message (`notify`).
 	"""
 	stay = _lock_stay(stay_name)
 	if stay.status == CANCELLED:
@@ -647,7 +682,8 @@ def cancel(
 	_settle_deposit(stay.name, reason)
 	close_idle_folios(stay.name, reason=reason)
 	refresh_booking(stay.hotel_booking)
-	_notify("Booking Cancelled", stay.name)
+	if notify:
+		_notify("Booking Cancelled", stay.name)
 	return booking_summary(stay.hotel_booking)
 
 
