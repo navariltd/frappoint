@@ -122,6 +122,23 @@ const NAVIGATION = {
 			],
 		},
 		{
+			label: "Front Office",
+			icon: "support_agent",
+			to: { name: "HotelFrontOffice" },
+			activeWhen: ["HotelFrontOffice"],
+			roles: [
+				"System Manager",
+				"Hospitality Manager",
+				"Front Desk Manager",
+				"Front Desk Agent",
+				"Guest Services Agent",
+				"Night Auditor",
+				"Housekeeping Supervisor",
+				"Housekeeping Attendant",
+				"Data Protection Officer",
+			],
+		},
+		{
 			label: "Service Orders",
 			icon: "room_service",
 			to: { name: "HotelServiceOrders" },

@@ -2,7 +2,8 @@
 
 For each night, in order:
 
-1. the room type must be available (ignoring the overbooking allowance);
+1. the room type must be available (ignoring the overbooking allowance unless a manager overbooks,
+   R2-6; `overbookable` says the allowance would cover a sold-out stay);
 2. the stay must keep the night's restrictions: closed, closed to arrival or departure, minimum
    and maximum stay, booking lead time (F13). A broken restriction is listed in `restrictions`;
    unless it is overridden it makes the option unavailable, and `overridable` says the
@@ -85,6 +86,9 @@ class Quote:
 	overridable: bool = False
 	# True when restrictions were broken and overridden for this quote.
 	restrictions_overridden: bool = False
+	# True when only "sold out" stops the option and the room type's overbooking limit covers every
+	# night, so a manager can overbook it (R2-6).
+	overbookable: bool = False
 
 	def as_dict(self) -> dict:
 		data = asdict(self)
@@ -109,6 +113,7 @@ def quote(
 	amendment: bool = False,
 	extra_available: dict | None = None,
 	day_use: bool = False,
+	allow_overbooking: bool = False,
 ) -> Quote:
 	"""Price one room type on one rate plan for the stay. Check `.offered` and `.reasons`.
 
@@ -120,6 +125,9 @@ def quote(
 
 	`day_use` quotes a day-use stay on a Day Use rate plan (R2-5): one day, the arrival date, priced
 	at that day's rate and bounded by the room type's day-use capacity instead of its nights.
+
+	`allow_overbooking` counts the room type's overbooking limit as rooms (a manager overbooking,
+	R2-6; the caller checks who may).
 	"""
 	arrival, departure = getdate(arrival), getdate(departure)
 	if day_use:
@@ -156,6 +164,7 @@ def quote(
 	inventory = peek_rows([room.name], nights)
 	rates = get_rates(plan.name, room.name, nights)
 
+	overbook_room = not day_use
 	for night in nights:
 		row = inventory.get((room.name, night))
 		if day_use:
@@ -163,6 +172,11 @@ def quote(
 		else:
 			available = cint(row["available"]) - cint(row["overbooking_limit"]) if row else 0
 		available += cint((extra_available or {}).get(night))
+		if not day_use and available < 1:
+			with_limit = available + (cint(row["overbooking_limit"]) if row else 0)
+			overbook_room = overbook_room and with_limit >= 1
+			if allow_overbooking:
+				available = with_limit
 		rate = rates.get(night)
 		reason = SOLD_OUT if available < 1 else NO_RATE if rate is None else None
 		line = QuoteNight(
@@ -204,6 +218,9 @@ def quote(
 					result.reasons.append(item["reason"])
 
 	result.total = from_minor(result.total_minor, plan.currency)
+	result.overbookable = (
+		overbook_room and not allow_overbooking and result.reasons == [SOLD_OUT] and not result.restrictions
+	)
 	result.offered = not result.reasons
 	result.grand_total = result.total
 	if with_tax and result.offered:

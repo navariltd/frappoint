@@ -24,6 +24,9 @@ const badgeClass = computed(() => {
 		case "Requested":
 		case "Partly Paid":
 		case "Post-Stay Open":
+		case "Scheduled":
+		case "Stored":
+		case "Claimed":
 			return "bg-tertiary-container text-on-tertiary-container";
 		case "Confirmed":
 		case "Definite":
@@ -35,6 +38,9 @@ const badgeClass = computed(() => {
 		case "Received":
 		case "Applied":
 		case "Active":
+		case "Returned":
+		case "Shipped":
+		case "Resolved":
 			return "bg-secondary-container text-on-secondary-container";
 		case "Cancelled":
 		case "No Show":
@@ -42,6 +48,8 @@ const badgeClass = computed(() => {
 		case "Failed":
 		case "Forfeited":
 		case "Released":
+		case "No Answer":
+		case "Relocated":
 			return "bg-error-container text-on-error-container";
 		default:
 			return "bg-surface-container text-on-surface-variant";

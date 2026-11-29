@@ -104,6 +104,11 @@ PROPERTY_SCOPED_DOCTYPES: tuple[str, ...] = (
 	"Group Block",
 	# R2-4 Outlets
 	"Guest Service Order",
+	# R2-6 Front office extras
+	"Wake-up Call",
+	"Lost and Found Item",
+	"Guest Incident",
+	"Guest Relocation",
 )
 
 # DocTypes whose `property` may be empty, meaning "every property": a restricted user sees the
@@ -190,3 +195,35 @@ PERSONAL_DATA_ROLES = (
 	HOTEL_ACCOUNTANT,
 	GUEST_SERVICES_AGENT,
 )
+
+# Front office extras (R2-6, design §14.4 to §14.7).
+FRONT_OFFICE_ROLES = (
+	"System Manager",
+	HOSPITALITY_MANAGER,
+	FRONT_DESK_MANAGER,
+	FRONT_DESK_AGENT,
+	GUEST_SERVICES_AGENT,
+)
+# Wake-up calls: the desk and guest services, and the night auditor on the night shift.
+WAKE_UP_ROLES = (*FRONT_OFFICE_ROLES, NIGHT_AUDITOR)
+# Lost and found: the desk and housekeeping, who find most things.
+LOST_AND_FOUND_ROLES = (*FRONT_OFFICE_ROLES, HOUSEKEEPING_SUPERVISOR, HOUSEKEEPING_ATTENDANT, NIGHT_AUDITOR)
+# Who confirms a high-value item's moves and approves disposal or donation.
+LOST_AND_FOUND_SUPERVISOR_ROLES = (
+	"System Manager",
+	HOSPITALITY_MANAGER,
+	FRONT_DESK_MANAGER,
+	HOUSEKEEPING_SUPERVISOR,
+)
+# Who reports and updates incidents.
+INCIDENT_ROLES = (*FRONT_OFFICE_ROLES, HOUSEKEEPING_SUPERVISOR)
+# Who sees restricted incidents (injury, security). Compensation is a folio manager's (FOLIO_MANAGER_ROLES).
+RESTRICTED_INCIDENT_ROLES = (
+	"System Manager",
+	HOSPITALITY_MANAGER,
+	FRONT_DESK_MANAGER,
+	DATA_PROTECTION_OFFICER,
+)
+# Who walks a guest to a partner hotel, and books into a room type's overbooking limit.
+RELOCATION_ROLES = ("System Manager", HOSPITALITY_MANAGER, FRONT_DESK_MANAGER)
+OVERBOOKING_ROLES = ("System Manager", HOSPITALITY_MANAGER, FRONT_DESK_MANAGER, REVENUE_MANAGER)

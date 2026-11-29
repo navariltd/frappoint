@@ -213,6 +213,8 @@ permission_query_conditions = {
 		doctype: "frappoint.vuna_hospitality.services.property_scope.get_optional_permission_query_conditions"
 		for doctype in _OPTIONAL_PROPERTY_DOCTYPES
 	},
+	# Restricted incidents (injury, security) only for managers and the data protection officer.
+	"Guest Incident": "frappoint.vuna_hospitality.services.incidents.get_permission_query_conditions",
 }
 
 has_permission = {
@@ -224,6 +226,7 @@ has_permission = {
 		doctype: "frappoint.vuna_hospitality.services.property_scope.has_optional_permission"
 		for doctype in _OPTIONAL_PROPERTY_DOCTYPES
 	},
+	"Guest Incident": "frappoint.vuna_hospitality.services.incidents.has_permission",
 }
 
 # DocType Class
@@ -266,6 +269,10 @@ doc_events = {
 		"validate": "frappoint.vuna_hospitality.services.outlets.validate_room_post",
 		"on_submit": "frappoint.vuna_hospitality.services.outlets.on_submit",
 		"on_cancel": "frappoint.vuna_hospitality.services.outlets.on_cancel",
+	},
+	# A stay that ends cancels its scheduled wake-up calls (R2-6). Guarded by the hospitality flag.
+	"Stay Reservation": {
+		"on_update": "frappoint.vuna_hospitality.services.wake_up_calls.on_stay_update",
 	},
 	"Leave Application": {
 		"on_submit": "frappoint.frappoint.services.hrms_integration.sync_leave_application_unavailability",

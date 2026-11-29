@@ -22,6 +22,7 @@ export const useHotelStore = defineStore("hotel", {
 		defaultLandingPage: "Front Desk Today",
 		canBook: false,
 		canOverrideRestrictions: false,
+		canOverbook: false,
 		property: readSavedProperty(),
 		loaded: false,
 		loading: false,
@@ -52,6 +53,7 @@ export const useHotelStore = defineStore("hotel", {
 					this.maxStayNights = context?.max_stay_nights || 30;
 					this.canBook = !!context?.can_book;
 					this.canOverrideRestrictions = !!context?.can_override_restrictions;
+					this.canOverbook = !!context?.can_overbook;
 					if (!this.currentProperty) this.setProperty(this.properties[0]?.name || null);
 				}
 				this.loaded = true;

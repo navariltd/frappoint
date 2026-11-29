@@ -42,6 +42,12 @@
   "housekeeping_department",
   "column_break_housekeeping",
   "require_inspection",
+  "front_office_section",
+  "compensation_charge_code",
+  "lost_and_found_retention_days",
+  "column_break_front_office",
+  "relocation_house_account",
+  "relocation_charge_code",
   "services_section",
   "service_cancellation_policy",
   "column_break_services",
@@ -285,6 +291,45 @@
    "description": "A cleaned room is ready for a guest only after a supervisor inspects it. Off: Clean is enough."
   },
   {
+   "fieldname": "front_office_section",
+   "fieldtype": "Section Break",
+   "label": "Front Office",
+   "description": "Wake-up calls, lost and found, incidents and relocations."
+  },
+  {
+   "fieldname": "compensation_charge_code",
+   "fieldtype": "Link",
+   "label": "Compensation Charge Code",
+   "options": "Charge Code",
+   "description": "An Allowance code that covers every Item Group (All Item Groups). Compensation for an incident credits the charge it makes up for, so its tax comes off too."
+  },
+  {
+   "fieldname": "lost_and_found_retention_days",
+   "fieldtype": "Int",
+   "label": "Keep Lost Property For (Days)",
+   "default": "90",
+   "non_negative": 1,
+   "description": "Found items are listed for disposal or donation after this many days."
+  },
+  {
+   "fieldname": "column_break_front_office",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "relocation_house_account",
+   "fieldtype": "Link",
+   "label": "Relocation House Account",
+   "options": "House Account",
+   "description": "The house account that carries what walking a guest costs the hotel, such as \"Guest relocation costs\". The guest is never charged."
+  },
+  {
+   "fieldname": "relocation_charge_code",
+   "fieldtype": "Link",
+   "label": "Relocation Charge Code",
+   "options": "Charge Code",
+   "description": "A Paid-out code with a fixed Item, for the partner hotel's charge and the transport."
+  },
+  {
    "fieldname": "services_section",
    "fieldtype": "Section Break",
    "label": "Services Charged to Rooms",
@@ -412,7 +457,7 @@
    "link_fieldname": "property"
   }
  ],
- "modified": "2026-11-29 20:00:00.000000",
+ "modified": "2026-11-29 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Hotel Property",

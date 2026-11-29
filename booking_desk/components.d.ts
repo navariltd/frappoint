@@ -89,10 +89,12 @@ declare module 'vue' {
     HotelStatusBadge: typeof import('./src/components/hotel/HotelStatusBadge.vue')['default']
     HotelStayCard: typeof import('./src/components/booking-details/HotelStayCard.vue')['default']
     HotelUnavailable: typeof import('./src/components/hotel/HotelUnavailable.vue')['default']
+    IncidentsPanel: typeof import('./src/components/hotel/front-office/IncidentsPanel.vue')['default']
     LiveReceptionQueue: typeof import('./src/components/dashboard/LiveReceptionQueue.vue')['default']
     LiveResourceTimeline: typeof import('./src/components/dashboard/LiveResourceTimeline.vue')['default']
     LoadFailed: typeof import('./src/components/hotel/LoadFailed.vue')['default']
     LoadingAppointmentsState: typeof import('./src/components/bookings/appointments/LoadingAppointmentsState.vue')['default']
+    LostAndFoundPanel: typeof import('./src/components/hotel/front-office/LostAndFoundPanel.vue')['default']
     MpesaPaymentSection: typeof import('./src/components/booking/checkout/MpesaPaymentSection.vue')['default']
     OccupancyOverview: typeof import('./src/components/dashboard/OccupancyOverview.vue')['default']
     OnlineCheckoutSection: typeof import('./src/components/booking/checkout/OnlineCheckoutSection.vue')['default']
@@ -110,6 +112,7 @@ declare module 'vue' {
     ProviderOccupancy: typeof import('./src/components/dashboard/ProviderOccupancy.vue')['default']
     ProviderTimelineGrid: typeof import('./src/components/dashboard/ProviderTimelineGrid.vue')['default']
     RecentActivityFeed: typeof import('./src/components/dashboard/RecentActivityFeed.vue')['default']
+    RelocationsPanel: typeof import('./src/components/hotel/front-office/RelocationsPanel.vue')['default']
     ResourceTimeline: typeof import('./src/components/dashboard/ResourceTimeline.vue')['default']
     RoomChargePanel: typeof import('./src/components/booking/RoomChargePanel.vue')['default']
     RoomingListPanel: typeof import('./src/components/hotel/RoomingListPanel.vue')['default']
@@ -128,6 +131,7 @@ declare module 'vue' {
     StayAmendPanel: typeof import('./src/components/hotel/StayAmendPanel.vue')['default']
     TapeChartStayPanel: typeof import('./src/components/hotel/TapeChartStayPanel.vue')['default']
     Topbar: typeof import('./src/components/common/Topbar.vue')['default']
+    WakeUpCallsPanel: typeof import('./src/components/hotel/front-office/WakeUpCallsPanel.vue')['default']
     WorkspaceSwitcher: typeof import('./src/components/common/WorkspaceSwitcher.vue')['default']
   }
 }

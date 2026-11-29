@@ -1,0 +1,349 @@
+{
+ "actions": [],
+ "autoname": "naming_series:",
+ "creation": "2026-11-29 18:00:00.000000",
+ "description": "Something a guest left behind: where it was found and stored, who has handled it, and how it went back to its owner or was disposed of.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "property",
+  "description",
+  "category",
+  "value_class",
+  "photo",
+  "column_break_head",
+  "status",
+  "storage_location",
+  "retain_until",
+  "found_section",
+  "found_at",
+  "found_location",
+  "room",
+  "column_break_found",
+  "found_by_name",
+  "logged_by",
+  "owner_section",
+  "stay_reservation",
+  "guest_profile",
+  "guest_name",
+  "column_break_owner",
+  "claimed_by",
+  "verification",
+  "claimant_contact",
+  "closing_section",
+  "returned_to",
+  "shipping_reference",
+  "closed_at",
+  "column_break_closing",
+  "closed_by",
+  "approved_by",
+  "closing_notes",
+  "custody_section",
+  "custody"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "LFI-.property.-.YY.-.#####",
+   "default": "LFI-.property.-.YY.-.#####",
+   "reqd": 1,
+   "read_only": 1,
+   "hidden": 1
+  },
+  {
+   "fieldname": "property",
+   "fieldtype": "Link",
+   "label": "Property",
+   "options": "Hotel Property",
+   "reqd": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Data",
+   "label": "Item",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "What it is, so the owner can recognise it: a black Samsung phone in a blue case.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "category",
+   "fieldtype": "Select",
+   "label": "Category",
+   "options": "Electronics\nJewellery and Watches\nClothing\nBags and Luggage\nDocuments and Cards\nCash\nKeys\nToiletries\nOther",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "value_class",
+   "fieldtype": "Select",
+   "label": "Value",
+   "options": "Ordinary\nHigh Value",
+   "default": "Ordinary",
+   "in_standard_filter": 1,
+   "description": "High-value items (cash, jewellery, electronics, documents) move only with a supervisor's confirmation.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Photo",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_head",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Stored\nClaimed\nReturned\nShipped\nDisposed\nDonated",
+   "default": "Stored",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "storage_location",
+   "fieldtype": "Data",
+   "label": "Stored In",
+   "in_list_view": 1,
+   "description": "The store and shelf, or the safe.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "retain_until",
+   "fieldtype": "Date",
+   "label": "Keep Until",
+   "description": "After this date the item is listed for disposal or donation.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "found_section",
+   "fieldtype": "Section Break",
+   "label": "Found"
+  },
+  {
+   "fieldname": "found_at",
+   "fieldtype": "Datetime",
+   "label": "Found At",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "found_location",
+   "fieldtype": "Data",
+   "label": "Found Where",
+   "description": "A public area, or the room below.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "room",
+   "fieldtype": "Link",
+   "label": "Room",
+   "options": "Hotel Room",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_found",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "found_by_name",
+   "fieldtype": "Data",
+   "label": "Found By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "logged_by",
+   "fieldtype": "Link",
+   "label": "Logged By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "owner_section",
+   "fieldtype": "Section Break",
+   "label": "Owner"
+  },
+  {
+   "fieldname": "stay_reservation",
+   "fieldtype": "Link",
+   "label": "Stay",
+   "options": "Stay Reservation",
+   "description": "The stay it was left by, when known.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "guest_profile",
+   "fieldtype": "Link",
+   "label": "Guest",
+   "options": "Guest Profile",
+   "read_only": 1
+  },
+  {
+   "fieldname": "guest_name",
+   "fieldtype": "Data",
+   "label": "Guest Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_owner",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "claimed_by",
+   "fieldtype": "Data",
+   "label": "Claimed By",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verification",
+   "fieldtype": "Small Text",
+   "label": "How the Owner Proved It",
+   "description": "What the owner described or showed: an ID, the phone's lock screen, a receipt.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "claimant_contact",
+   "fieldtype": "Data",
+   "label": "Owner's Contact",
+   "read_only": 1
+  },
+  {
+   "fieldname": "closing_section",
+   "fieldtype": "Section Break",
+   "label": "Return or Disposal"
+  },
+  {
+   "fieldname": "returned_to",
+   "fieldtype": "Data",
+   "label": "Handed To",
+   "read_only": 1
+  },
+  {
+   "fieldname": "shipping_reference",
+   "fieldtype": "Data",
+   "label": "Courier and Tracking",
+   "read_only": 1
+  },
+  {
+   "fieldname": "closed_at",
+   "fieldtype": "Datetime",
+   "label": "Closed At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_closing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "closed_by",
+   "fieldtype": "Link",
+   "label": "Closed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "description": "The supervisor who approved disposal, donation or a high-value return.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "closing_notes",
+   "fieldtype": "Small Text",
+   "label": "Notes",
+   "read_only": 1
+  },
+  {
+   "fieldname": "custody_section",
+   "fieldtype": "Section Break",
+   "label": "Chain of Custody"
+  },
+  {
+   "fieldname": "custody",
+   "fieldtype": "Table",
+   "label": "Custody",
+   "options": "Lost and Found Custody",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-29 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Vuna Hospitality",
+ "name": "Lost and Found Item",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Hospitality Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "export": 1
+  },
+  {
+   "role": "Front Desk Manager",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Front Desk Agent",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Guest Services Agent",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Housekeeping Supervisor",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Housekeeping Attendant",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  },
+  {
+   "role": "Night Auditor",
+   "read": 1,
+   "report": 1,
+   "print": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "description,guest_name,storage_location",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "description",
+ "track_changes": 1
+}

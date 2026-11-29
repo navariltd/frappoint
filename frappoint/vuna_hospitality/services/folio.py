@@ -423,6 +423,7 @@ def post(
 	transfer_folio: str | None = None,
 	allow_closed: bool = False,
 	accounting_mode: str | None = None,
+	print_group: str | None = None,
 ) -> dict:
 	"""Post one transaction to `folio`, exactly once per `posting_key`.
 
@@ -435,7 +436,8 @@ def post(
 	`transfer_of` and `transfer_folio` mark the two lines of a transfer (F11). `allow_closed` lets a
 	credit note post its reversal to a folio that is already invoiced. `accounting_mode` overrides the
 	charge code's: "Externally Accounted" for a charge another document already recorded as revenue
-	(an outlet's POS invoice, R2-4).
+	(an outlet's POS invoice, R2-4). `print_group` overrides the code's: a credit that makes up for
+	one charge (an incident's compensation, R2-6) prints, and is invoiced, with that charge.
 
 	Returns {"name", "created"}: `created` is False when the key was already posted, and the
 	existing transaction is returned unchanged.
@@ -522,7 +524,7 @@ def post(
 			"item": item,
 			"item_group": item_row.item_group or code.item_group,
 			"description_snapshot": (description or item_row.item_name or code.description)[:140],
-			"print_group": code.print_group,
+			"print_group": print_group or code.print_group,
 			"is_room_revenue": code.is_room_revenue,
 			"accounting_mode": accounting_mode or code.accounting_mode,
 			"is_manual": cint(is_manual),

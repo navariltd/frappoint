@@ -8,6 +8,8 @@
   "property",
   "hotel_booking",
   "status",
+  "sub_status",
+  "guest_relocation",
   "hold_expires_at",
   "column_break_head",
   "lead_guest",
@@ -52,6 +54,8 @@
   "restriction_override_reason",
   "restriction_override_by",
   "block_overflow_reason",
+  "overbooking_reason",
+  "overbooked_by",
   "history_section",
   "confirmed_at",
   "confirmed_by",
@@ -99,6 +103,25 @@
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "sub_status",
+   "fieldtype": "Select",
+   "label": "Sub-status",
+   "options": "\nRelocated",
+   "read_only": 1,
+   "depends_on": "sub_status",
+   "in_standard_filter": 1,
+   "description": "Relocated: the hotel couldn't accommodate the guest and walked them to a partner hotel, so statistics count it apart from guest cancellations."
+  },
+  {
+   "fieldname": "guest_relocation",
+   "fieldtype": "Link",
+   "label": "Relocation",
+   "options": "Guest Relocation",
+   "read_only": 1,
+   "depends_on": "guest_relocation",
    "no_copy": 1
   },
   {
@@ -359,9 +382,9 @@
   {
    "fieldname": "restriction_section",
    "fieldtype": "Section Break",
-   "label": "Restriction Override",
+   "label": "Overrides",
    "collapsible": 1,
-   "depends_on": "restriction_override_reason"
+   "depends_on": "eval:doc.restriction_override_reason || doc.block_overflow_reason || doc.overbooking_reason"
   },
   {
    "fieldname": "overridden_restrictions",
@@ -393,6 +416,20 @@
    "read_only": 1,
    "depends_on": "block_overflow_reason",
    "description": "Why a manager booked this stay on nights the group block had no rooms left; those nights come from general inventory."
+  },
+  {
+   "fieldname": "overbooking_reason",
+   "fieldtype": "Small Text",
+   "label": "Overbooking Reason",
+   "read_only": 1,
+   "description": "Booked into the room type's overbooking limit, past its free rooms, by a manager."
+  },
+  {
+   "fieldname": "overbooked_by",
+   "fieldtype": "Link",
+   "label": "Overbooked By",
+   "options": "User",
+   "read_only": 1
   },
   {
    "fieldname": "history_section",
@@ -480,7 +517,7 @@
    "group": "Billing"
   }
  ],
- "modified": "2026-11-29 20:00:00.000000",
+ "modified": "2026-11-29 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Stay Reservation",
