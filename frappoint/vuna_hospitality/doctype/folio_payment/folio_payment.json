@@ -23,6 +23,10 @@
   "column_break_amount",
   "amount",
   "currency",
+  "tendered_currency",
+  "tendered_amount",
+  "exchange_rate",
+  "rate_override_reason",
   "reference_no",
   "reason",
   "splits_section",
@@ -177,6 +181,38 @@
    "read_only": 1
   },
   {
+   "fieldname": "tendered_currency",
+   "fieldtype": "Link",
+   "label": "Tendered In",
+   "options": "Currency",
+   "read_only": 1,
+   "description": "Foreign-currency cash: the currency the guest paid in. The amount above is what the folio is credited, in the hotel's currency."
+  },
+  {
+   "fieldname": "tendered_amount",
+   "fieldtype": "Currency",
+   "label": "Amount Tendered",
+   "options": "tendered_currency",
+   "read_only": 1,
+   "depends_on": "tendered_currency"
+  },
+  {
+   "fieldname": "exchange_rate",
+   "fieldtype": "Float",
+   "label": "Exchange Rate",
+   "read_only": 1,
+   "precision": "6",
+   "depends_on": "tendered_currency",
+   "description": "Hotel currency per unit tendered, from ERPNext's Currency Exchange on the business date unless a supervisor set it."
+  },
+  {
+   "fieldname": "rate_override_reason",
+   "fieldtype": "Small Text",
+   "label": "Rate Set By Supervisor Because",
+   "read_only": 1,
+   "depends_on": "rate_override_reason"
+  },
+  {
    "fieldname": "reference_no",
    "fieldtype": "Data",
    "label": "Reference",
@@ -227,7 +263,7 @@
   }
  ],
  "index_web_pages_for_search": 0,
- "modified": "2026-11-13 18:00:00.000000",
+ "modified": "2026-11-29 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "owner": "Administrator",
