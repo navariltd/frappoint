@@ -84,6 +84,11 @@ fixtures = [
 					"Customer-custom_visible_on_booking_desk",
 					# Hotel settlement (F11)
 					"Sales Invoice-custom_guest_folio",
+					# Outlet room posting (R2-4)
+					"POS Invoice-custom_room_post_stay_guest",
+					"POS Invoice-custom_room_post_room",
+					"Sales Invoice-custom_room_post_stay_guest",
+					"Sales Invoice-custom_room_post_room",
 					# Sales Partner commission payout
 					"Sales Partner-custom_supplier",
 					"Sales Invoice-custom_commission_purchase_invoice",
@@ -249,6 +254,18 @@ doc_events = {
 		"on_update_after_submit": "frappoint.vuna_hospitality.services.service_charges.on_appointment_update",
 		"on_cancel": "frappoint.vuna_hospitality.services.service_charges.on_appointment_update",
 		"on_trash": "frappoint.vuna_hospitality.services.service_charges.on_appointment_trash",
+	},
+	# Outlets (R2-4): a POS sale paid with Room Post goes on the in-house guest's folio; a return
+	# or cancellation reverses it. Guarded by the hospitality flag.
+	"POS Invoice": {
+		"validate": "frappoint.vuna_hospitality.services.outlets.validate_room_post",
+		"on_submit": "frappoint.vuna_hospitality.services.outlets.on_submit",
+		"on_cancel": "frappoint.vuna_hospitality.services.outlets.on_cancel",
+	},
+	"Sales Invoice": {
+		"validate": "frappoint.vuna_hospitality.services.outlets.validate_room_post",
+		"on_submit": "frappoint.vuna_hospitality.services.outlets.on_submit",
+		"on_cancel": "frappoint.vuna_hospitality.services.outlets.on_cancel",
 	},
 	"Leave Application": {
 		"on_submit": "frappoint.frappoint.services.hrms_integration.sync_leave_application_unavailability",

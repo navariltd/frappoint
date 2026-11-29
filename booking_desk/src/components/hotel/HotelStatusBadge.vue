@@ -31,6 +31,7 @@ const badgeClass = computed(() => {
 		case "In House":
 		case "Open":
 		case "Completed":
+		case "Fulfilled":
 		case "Received":
 		case "Applied":
 		case "Active":

@@ -1118,6 +1118,7 @@ def install_hospitality_defaults() -> None:
 
 	- the default booking sources as UTM Sources, offered on the booking desk;
 	- the default room move reasons;
+	- the Room Post Mode of Payment, which outlets charge rooms with (R2-4);
 	- read access to Sales Partner for hospitality roles, so they can pick a booking's partner;
 	- select access to Account for the roles that take payments (F10), because ERPNext's Payment
 	  Entry checks that its user may select the receivable and cash accounts. Select doesn't let
@@ -1129,9 +1130,40 @@ def install_hospitality_defaults() -> None:
 
 	install_default_move_reasons()
 	_install_booking_sources()
+	_install_room_post_mode()
 	_grant_sales_partner_access()
 	_grant_account_select_access()
 	_grant_settlement_access()
+
+
+def _install_room_post_mode() -> None:
+	"""The Mode of Payment outlets charge rooms with (R2-4), and the POS checkout field that names
+	the guest. Finance sets the Mode of Payment's account per company: the property's Room Post
+	Clearing Account."""
+	if not frappe.db.exists("Mode of Payment", "Room Post"):
+		frappe.get_doc(
+			{"doctype": "Mode of Payment", "mode_of_payment": "Room Post", "type": "General"}
+		).insert(ignore_permissions=True)
+	# The POS checkout asks for the guest to charge, through ERPNext's own POS invoice fields.
+	if frappe.db.exists("DocType", "POS Settings") and frappe.get_meta("POS Settings").has_field(
+		"invoice_fields"
+	):
+		pos = frappe.get_single("POS Settings")
+		# ERPNext refuses a checkout field its invoice doesn't have yet (the custom field is a fixture).
+		if not frappe.get_meta(pos.invoice_type or "POS Invoice").has_field("custom_room_post_stay_guest"):
+			return
+		if not any(row.fieldname == "custom_room_post_stay_guest" for row in pos.invoice_fields):
+			pos.append(
+				"invoice_fields",
+				{
+					"fieldname": "custom_room_post_stay_guest",
+					"label": "Charge to Room (Guest)",
+					"fieldtype": "Link",
+					"options": "Stay Guest",
+				},
+			)
+			pos.flags.ignore_permissions = True
+			pos.save()
 
 
 def _install_booking_sources() -> None:

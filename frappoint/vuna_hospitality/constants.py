@@ -102,6 +102,8 @@ PROPERTY_SCOPED_DOCTYPES: tuple[str, ...] = (
 	"Guest Register Entry",
 	# R2-2 Groups and blocks
 	"Group Block",
+	# R2-4 Outlets
+	"Guest Service Order",
 )
 
 # DocTypes whose `property` may be empty, meaning "every property": a restricted user sees the

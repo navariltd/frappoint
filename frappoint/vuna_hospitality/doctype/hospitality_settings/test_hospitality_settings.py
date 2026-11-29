@@ -14,7 +14,8 @@ from frappoint.vuna_hospitality.doctype.hospitality_settings.hospitality_setting
 )
 
 EXTRA_TEST_RECORD_DEPENDENCIES = []
-IGNORE_TEST_RECORD_DEPENDENCIES = ["Company"]
+# Mode of Payment (the Room Post mode) would pull in ERPNext's bootstrap data, like Company.
+IGNORE_TEST_RECORD_DEPENDENCIES = ["Company", "Mode of Payment"]
 
 
 def _settings(**overrides):

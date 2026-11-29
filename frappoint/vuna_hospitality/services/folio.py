@@ -422,6 +422,7 @@ def post(
 	transfer_of: str | None = None,
 	transfer_folio: str | None = None,
 	allow_closed: bool = False,
+	accounting_mode: str | None = None,
 ) -> dict:
 	"""Post one transaction to `folio`, exactly once per `posting_key`.
 
@@ -432,7 +433,9 @@ def post(
 	already knows the tax (a reversal) passes `tax_amount` and `amount` as the gross.
 
 	`transfer_of` and `transfer_folio` mark the two lines of a transfer (F11). `allow_closed` lets a
-	credit note post its reversal to a folio that is already invoiced.
+	credit note post its reversal to a folio that is already invoiced. `accounting_mode` overrides the
+	charge code's: "Externally Accounted" for a charge another document already recorded as revenue
+	(an outlet's POS invoice, R2-4).
 
 	Returns {"name", "created"}: `created` is False when the key was already posted, and the
 	existing transaction is returned unchanged.
@@ -521,7 +524,7 @@ def post(
 			"description_snapshot": (description or item_row.item_name or code.description)[:140],
 			"print_group": code.print_group,
 			"is_room_revenue": code.is_room_revenue,
-			"accounting_mode": code.accounting_mode,
+			"accounting_mode": accounting_mode or code.accounting_mode,
 			"is_manual": cint(is_manual),
 			"quantity": quantity,
 			"unit_rate": flt(unit_rate)
@@ -863,6 +866,7 @@ def reverse_transaction(transaction: str, reason: str, notes: str | None = None)
 			"transaction_type",
 			"transfer_of",
 			"sales_invoice",
+			"accounting_mode",
 		],
 	)
 	if not original or original.docstatus != 1:
@@ -913,6 +917,7 @@ def reverse_transaction(transaction: str, reason: str, notes: str | None = None)
 		reverses=original.name,
 		reason=reason,
 		approved_by=frappe.session.user,
+		accounting_mode=original.accounting_mode,
 		notes=notes,
 		is_manual=True,
 	)
