@@ -305,6 +305,10 @@ def _clean(raw: dict) -> dict:
 	}
 
 
+def _guest_name(row) -> str:
+	return " ".join(part for part in (row.first_name, row.last_name) if part)
+
+
 def _date(row, field: str, default):
 	value = row.get(field)
 	if value in (None, ""):
@@ -418,7 +422,7 @@ def _match_guest(row) -> None:
 		row.guest_profile, row.guest_label = profile.name, profile.full_name
 	elif row.current and not (row.email or row.phone):
 		# No contact to match: the same name keeps the current guest.
-		name = " ".join(filter(None, [row.first_name, row.last_name]))
+		name = _guest_name(row)
 		if _key(name) == _key(row.current.guest_name):
 			row.guest_profile, row.guest_label = row.current.guest_profile, row.current.guest_name
 	if row.current:
@@ -579,7 +583,7 @@ def _public(row) -> dict:
 	return {
 		"line": row.line,
 		"reference": row.reference,
-		"guest": " ".join(filter(None, [row.first_name, row.last_name])),
+		"guest": _guest_name(row),
 		"guest_profile": row.guest_profile,
 		"matched": row.guest_label,
 		"email": row.email,
@@ -739,9 +743,7 @@ def _replace_guest(row, front_desk) -> None:
 		stay.lead_guest if row.age_category != ADULT else None,
 	)
 	frappe.db.set_value(STAY_GUEST, new, "rooming_reference", row.reference, update_modified=False)
-	reason = _("Rooming list: {0} replaces {1}").format(
-		" ".join(filter(None, [row.first_name, row.last_name])), row.current.guest_name
-	)
+	reason = _("Rooming list: {0} replaces {1}").format(_guest_name(row), row.current.guest_name)
 	if row.current.role == "Primary":
 		front_desk.set_primary_guest(new, reason)
 	front_desk.remove_stay_guest(row.current.name, reason)
