@@ -295,10 +295,19 @@ def _sync_occupancy_counts(stay) -> None:
 
 
 def stay_window(stay, start_date=None, end_date=None) -> tuple[datetime, datetime]:
-	"""The datetimes a stay holds its room: check-in time on arrival to check-out time on departure."""
+	"""The datetimes a stay holds its room: check-in time on arrival to check-out time on departure.
+
+	A day-use stay (R2-5) holds it only between its own start and end; an agreed late check-out
+	holds it until then on the departure day.
+	"""
+	if stay.get("stay_type") == "Day Use" and stay.get("start_datetime") and stay.get("end_datetime"):
+		return get_datetime(stay.start_datetime), get_datetime(stay.end_datetime)
 	times = _row("Hotel Property", stay.property, ["check_in_time", "check_out_time"])
 	start = get_datetime(f"{getdate(start_date or stay.arrival_date)} {times.check_in_time or '14:00:00'}")
 	end = get_datetime(f"{getdate(end_date or stay.departure_date)} {times.check_out_time or '10:00:00'}")
+	late = stay.get("late_check_out_until")
+	if late and not end_date and getdate(late) == getdate(stay.departure_date):
+		end = max(end, get_datetime(late))
 	return start, end
 
 
@@ -569,11 +578,21 @@ def move_room(stay_name: str, new_room: str, move_reason: str, notes: str | None
 # --------------------------------------------------------------------------- check-in / check-out
 
 
-def check_in(stay_name: str, room: str | None = None, override_reason: str | None = None) -> None:
+def check_in(
+	stay_name: str,
+	room: str | None = None,
+	override_reason: str | None = None,
+	waive_early_fee: bool = False,
+	early_fee_reason: str | None = None,
+) -> None:
 	"""Check the stay in: the room becomes occupied and every registered guest is checked in.
 
 	The room must be ready (housekeeping). `override_reason` lets a Front Desk Manager put the guest
 	in a room that isn't, for example one that is being finished while they wait.
+
+	Before the check-in time, past the Early Check-in policy's grace, its fee posts (R2-5); a Front
+	Desk Manager may `waive_early_fee` with `early_fee_reason`. An early check-in needs the room free
+	from now: the previous guest must have left.
 	"""
 	stay = _lock_stay(stay_name)
 	if stay.status not in PRE_ARRIVAL_STATUSES:
@@ -587,7 +606,10 @@ def check_in(stay_name: str, room: str | None = None, override_reason: str | Non
 				stay.name, frappe.format(stay.arrival_date, "Date")
 			)
 		)
-	if getdate(stay.departure_date) <= business_date:
+	day_use = stay.stay_type == "Day Use"
+	if getdate(stay.departure_date) < business_date or (
+		not day_use and getdate(stay.departure_date) <= business_date
+	):
 		raise CheckInRefusedError(_("Stay {0} has already passed its departure date.").format(stay.name))
 
 	if room:
@@ -626,6 +648,33 @@ def check_in(stay_name: str, room: str | None = None, override_reason: str | Non
 	folio.ensure_default_folio(stay.name)
 
 	now = now_datetime()
+	if not joining_occupied_room and now < get_datetime(assignment.start_datetime):
+		# Early (R2-5): the room must be free from now, with the turnover after the last guest.
+		turnover = frappe.db.get_value("Hotel Property", stay.property, "turnover_minutes")
+		conflict = find_conflict(
+			assignment.hotel_room, now, assignment.end_datetime, turnover, stay.room_occupancy
+		)
+		if conflict:
+			raise CheckInRefusedError(
+				_(
+					"Room {0} is still in use by stay {1}. Wait for it, or move the guest to another room."
+				).format(
+					assignment.room_number, frappe.db.get_value(ASSIGNMENT, conflict, "stay_reservation")
+				)
+			)
+	from frappoint.vuna_hospitality.services import stay_times
+
+	early = stay_times.early_check_in(stay)
+	if early.fee_minor:
+		stay_times.post_fee(
+			stay,
+			stay_times.EARLY_CHECK_IN,
+			early.policy,
+			early.policy_name,
+			early.fee_minor,
+			waive=waive_early_fee,
+			waive_reason=early_fee_reason,
+		)
 	for guest in guests:
 		transition(
 			(STAY_GUEST, guest.name),
@@ -698,8 +747,9 @@ def check_out(stay_name: str, override_reason: str | None = None) -> None:
 
 	now = now_datetime()
 	business_date = _business_date(stay.property)
-	# The guest is charged at least the first night.
+	# The guest is charged at least the first night; a day-use stay its day (R2-5).
 	leaving_on = max(business_date, add_days(stay.arrival_date, 1))
+	day_use = stay.stay_type == "Day Use"
 	# Nights the guest used that night audit hasn't posted yet (a same-day departure) are charged
 	# now, with night audit's posting keys, so they are settled before the guest leaves.
 	night_audit.post_due_nights(stay.name, leaving_on, business_date)
@@ -724,7 +774,7 @@ def check_out(stay_name: str, override_reason: str | None = None) -> None:
 		transition(
 			assignment,
 			"Released",
-			updates={"end_datetime": now, "end_date": leaving_on},
+			updates={"end_datetime": now, "end_date": stay.departure_date if day_use else leaving_on},
 			event_type="Room Released",
 			ignore_permissions=True,
 		)
@@ -874,6 +924,10 @@ def _plan_departure_change(stay, new_departure) -> dict:
 	if stay.status not in AMENDABLE_STATUSES:
 		frappe.throw(
 			_("Stay {0} is {1}; its dates can't change.").format(stay.name, _(stay.status)), StayChangeError
+		)
+	if stay.stay_type == "Day Use":
+		frappe.throw(
+			_("A day-use stay keeps its day. Cancel it and book a new stay instead."), StayChangeError
 		)
 	old = getdate(stay.departure_date)
 	business_date = _business_date(stay.property)
@@ -1313,6 +1367,13 @@ def can_view_personal(user: str | None = None) -> bool:
 	return bool(set(PERSONAL_DATA_ROLES) & set(frappe.get_roles(user)))
 
 
+def _early_check_in(stay) -> dict | None:
+	from frappoint.vuna_hospitality.services.stay_times import early_check_in
+
+	early = early_check_in(stay)
+	return dict(early) if early.early else None
+
+
 def stay_details(stay_name: str) -> dict:
 	"""Reservation 360: the stay, its guests, its rooms over time, its nightly prices and its history."""
 	stay = frappe.get_doc(STAY, stay_name)
@@ -1428,7 +1489,15 @@ def stay_details(stay_name: str) -> dict:
 		"actions": {
 			"can_assign": status in PRE_ARRIVAL_STATUSES,
 			"can_check_in": status in PRE_ARRIVAL_STATUSES
-			and getdate(stay.arrival_date) <= summary["business_date"] < getdate(stay.departure_date),
+			and getdate(stay.arrival_date) <= summary["business_date"]
+			and (
+				summary["business_date"] < getdate(stay.departure_date)
+				# A day-use stay (R2-5) arrives and leaves on its one day.
+				or (stay.stay_type == "Day Use" and summary["business_date"] == getdate(stay.departure_date))
+			),
+			# R2-5: what checking in now would cost, and a late check-out for in-house guests.
+			"early_check_in": _early_check_in(stay) if status in PRE_ARRIVAL_STATUSES else None,
+			"can_late_check_out": status in IN_HOUSE_STATUSES and stay.stay_type != "Day Use",
 			# A Front Desk Manager may check a guest into a room housekeeping hasn't released (F17).
 			"can_override_room": bool(set(RESERVATION_MANAGER_ROLES) & set(frappe.get_roles())),
 			"can_move": status in IN_HOUSE_STATUSES,
@@ -1444,9 +1513,11 @@ def stay_details(stay_name: str) -> dict:
 			"leaving_early": leaving_early,
 			"can_waive_deposit": is_manager,
 			# F13: extend or shorten, and book against a restriction.
-			"can_change_dates": status in AMENDABLE_STATUSES,
+			# A day-use stay keeps its day (R2-5).
+			"can_change_dates": status in AMENDABLE_STATUSES and stay.stay_type != "Day Use",
 			# Before arrival: new dates, room type, rate plan or guests (services/amendments.py).
 			"can_amend": status in ("Held", "Confirmed", "Due In")
+			and stay.stay_type != "Day Use"
 			and bool(set(RESERVATION_ROLES) & set(frappe.get_roles()))
 			and not room_share.others_in_room(stay),
 			# R2-1: independent sharers, when Hospitality Settings allows them or the room is shared.

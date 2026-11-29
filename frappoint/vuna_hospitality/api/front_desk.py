@@ -135,10 +135,51 @@ def move_room(
 
 @frappe.whitelist(methods=["POST"])
 @require_hospitality
-def check_in(stay: str, room: str | None = None, override_reason: str | None = None) -> dict:
-	"""Check in. A room housekeeping hasn't released needs a Front Desk Manager's `override_reason`."""
+def check_in(
+	stay: str,
+	room: str | None = None,
+	override_reason: str | None = None,
+	waive_early_fee: int | bool = 0,
+	early_fee_reason: str | None = None,
+) -> dict:
+	"""Check in. A room housekeeping hasn't released needs a Front Desk Manager's `override_reason`.
+	Before the check-in time, the early check-in fee posts unless a manager waives it with a reason."""
+	from frappe.utils import cint
+
 	_check_stay(stay)
-	return _run(lambda: front_desk.check_in(stay, room, override_reason), stay)
+	return _run(
+		lambda: front_desk.check_in(
+			stay, room, override_reason, bool(cint(waive_early_fee)), early_fee_reason or None
+		),
+		stay,
+	)
+
+
+@frappe.whitelist()
+@require_hospitality
+def preview_late_check_out(stay: str, until: str) -> dict:
+	"""What keeping the room until `until` on the departure day would cost, or why it can't."""
+	from frappoint.vuna_hospitality.services import stay_times
+
+	_check_stay(stay, permission="read")
+	plan = stay_times.late_check_out(stay, until)
+	return {**plan, "until": str(plan.until), "scheduled": str(plan.scheduled)}
+
+
+@frappe.whitelist(methods=["POST"])
+@require_hospitality
+def set_late_check_out(
+	stay: str, until: str, waive_fee: int | bool = 0, waive_reason: str | None = None
+) -> dict:
+	"""Keep the room for the guest until `until` on the departure day; its fee posts unless waived."""
+	from frappe.utils import cint
+
+	from frappoint.vuna_hospitality.services import stay_times
+
+	_check_stay(stay)
+	return _run(
+		lambda: stay_times.set_late_check_out(stay, until, bool(cint(waive_fee)), waive_reason or None), stay
+	)
 
 
 @frappe.whitelist(methods=["POST"])

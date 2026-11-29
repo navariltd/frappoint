@@ -71,6 +71,11 @@ def amend_stay(
 		)
 	from frappoint.vuna_hospitality.services.room_share import others_in_room
 
+	if stay.stay_type == "Day Use":
+		frappe.throw(
+			_("A day-use stay keeps its day. Cancel it and book a new stay instead."), AmendmentError
+		)
+
 	if others_in_room(stay):
 		frappe.throw(
 			_("Stay {0} shares its room. Separate it from the share first, then amend it.").format(stay.name),
