@@ -46,6 +46,8 @@
   "service_cancellation_policy",
   "column_break_services",
   "service_no_show_policy",
+  "early_check_in_policy",
+  "late_check_out_policy",
   "taxes_section",
   "sales_taxes_template",
   "prices_include_tax",
@@ -306,6 +308,20 @@
    "options": "Hotel Policy"
   },
   {
+   "fieldname": "early_check_in_policy",
+   "fieldtype": "Link",
+   "label": "Early Check-in Policy",
+   "options": "Hotel Policy",
+   "description": "Charged when a guest checks in before the check-in time, past its grace period. Leave empty to check guests in early for free."
+  },
+  {
+   "fieldname": "late_check_out_policy",
+   "fieldtype": "Link",
+   "label": "Late Check-out Policy",
+   "options": "Hotel Policy",
+   "description": "Charged when a guest keeps the room past the check-out time, past its grace period, up to its latest time. Leave empty to refuse paid late check-outs."
+  },
+  {
    "fieldname": "taxes_section",
    "fieldtype": "Section Break",
    "label": "Taxes and Packages"
@@ -396,7 +412,7 @@
    "link_fieldname": "property"
   }
  ],
- "modified": "2026-11-29 15:00:00.000000",
+ "modified": "2026-11-29 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Hotel Property",
