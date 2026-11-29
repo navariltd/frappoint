@@ -25,6 +25,8 @@ export const HOTEL_ENDPOINTS = {
 	setRoomLock: `${HOSPITALITY_API}.front_desk.set_room_lock`,
 	moveRoom: `${HOSPITALITY_API}.front_desk.move_room`,
 	checkIn: `${HOSPITALITY_API}.front_desk.check_in`,
+	previewLateCheckOut: `${HOSPITALITY_API}.front_desk.preview_late_check_out`,
+	setLateCheckOut: `${HOSPITALITY_API}.front_desk.set_late_check_out`,
 	checkOut: `${HOSPITALITY_API}.front_desk.check_out`,
 	addStayGuest: `${HOSPITALITY_API}.front_desk.add_stay_guest`,
 	removeStayGuest: `${HOSPITALITY_API}.front_desk.remove_stay_guest`,
@@ -172,14 +174,17 @@ export const searchAvailabilityApi = ({
 	adults,
 	children,
 	childAges = [],
+	dayUse = false,
 }) =>
 	request(HOTEL_ENDPOINTS.searchAvailability, {
 		property,
 		arrival,
-		departure,
+		departure: dayUse ? arrival : departure,
 		adults,
 		children,
 		child_ages: JSON.stringify(childAges),
+		// Day use (R2-5): the Day Use plans for a stay of part of one day.
+		day_use: dayUse ? 1 : 0,
 	});
 
 export const searchGuestsApi = (text) => request(HOTEL_ENDPOINTS.searchGuests, { text });
@@ -236,11 +241,28 @@ export const moveRoomApi = (stay, room, moveReason, preferenceOverrideReason = n
 		move_reason: moveReason,
 		preference_override_reason: preferenceOverrideReason || null,
 	});
-export const checkInApi = (stay, room, overrideReason = null) =>
+export const checkInApi = (
+	stay,
+	room,
+	overrideReason = null,
+	{ waiveEarlyFee, earlyFeeReason } = {}
+) =>
 	request(HOTEL_ENDPOINTS.checkIn, {
 		stay,
 		room: room || null,
 		override_reason: overrideReason || null,
+		// Early check-in (R2-5): its fee posts unless a manager waives it with a reason.
+		waive_early_fee: waiveEarlyFee ? 1 : 0,
+		early_fee_reason: earlyFeeReason || null,
+	});
+export const previewLateCheckOutApi = (stay, until) =>
+	request(HOTEL_ENDPOINTS.previewLateCheckOut, { stay, until });
+export const setLateCheckOutApi = (stay, until, { waiveFee, waiveReason } = {}) =>
+	request(HOTEL_ENDPOINTS.setLateCheckOut, {
+		stay,
+		until,
+		waive_fee: waiveFee ? 1 : 0,
+		waive_reason: waiveReason || null,
 	});
 export const checkOutApi = (stay, overrideReason = null) =>
 	request(HOTEL_ENDPOINTS.checkOut, { stay, override_reason: overrideReason });

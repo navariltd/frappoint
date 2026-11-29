@@ -23,6 +23,7 @@ export function availabilityKey(params) {
 		Number(params.adults) || 0,
 		Number(params.children) || 0,
 		params.childAges || [],
+		Boolean(params.dayUse),
 	]);
 }
 
