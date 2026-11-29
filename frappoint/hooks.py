@@ -124,7 +124,12 @@ app_include_js = ["/assets/frappoint/booking_desk/booking_desk.bundle.js"]
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {"Sales Partner": "public/js/sales_partner.js"}
+doctype_js = {
+	"Sales Partner": "public/js/sales_partner.js",
+	# Generate and remove sample data (frappoint/sample_data).
+	"Booking Desk Settings": "public/js/sample_data.js",
+	"Hospitality Settings": "public/js/sample_data.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -241,6 +246,11 @@ has_permission = {
 # ---------------
 # Hook on document methods and events
 doc_events = {
+	# Sample data (frappoint/sample_data): while it is being generated, every inserted document is
+	# logged so removing the sample deletes exactly what it made. Does nothing otherwise.
+	"*": {
+		"after_insert": "frappoint.sample_data.tracker.record",
+	},
 	# A cancelled or deleted commission Purchase Invoice makes its Sales Invoices payable again.
 	"Purchase Invoice": {
 		"on_cancel": "frappoint.frappoint.services.partner_commission.release_commission_invoices",
