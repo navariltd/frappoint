@@ -1,0 +1,57 @@
+{
+ "actions": [],
+ "creation": "2026-11-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "route",
+  "charge_code",
+  "item_group"
+ ],
+ "fields": [
+  {
+   "fieldname": "route",
+   "fieldtype": "Select",
+   "label": "Charges",
+   "options": "All Charges\nRoom Charges\nItem Group\nCharge Code",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "charge_code",
+   "fieldtype": "Link",
+   "label": "Charge Code",
+   "options": "Charge Code",
+   "depends_on": "eval:doc.route=='Charge Code'",
+   "mandatory_depends_on": "eval:doc.route=='Charge Code'",
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "item_group",
+   "fieldtype": "Link",
+   "label": "Item Group",
+   "options": "Item Group",
+   "depends_on": "eval:doc.route=='Item Group'",
+   "mandatory_depends_on": "eval:doc.route=='Item Group'",
+   "in_list_view": 1,
+   "columns": 3
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Vuna Hospitality",
+ "name": "Charge Routing Template Rule",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "description": "Which charges a company or group pays."
+}

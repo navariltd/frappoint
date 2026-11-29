@@ -112,6 +112,7 @@ declare module 'vue' {
     RecentActivityFeed: typeof import('./src/components/dashboard/RecentActivityFeed.vue')['default']
     ResourceTimeline: typeof import('./src/components/dashboard/ResourceTimeline.vue')['default']
     RoomChargePanel: typeof import('./src/components/booking/RoomChargePanel.vue')['default']
+    RoomingListPanel: typeof import('./src/components/hotel/RoomingListPanel.vue')['default']
     RoomOccupancy: typeof import('./src/components/dashboard/RoomOccupancy.vue')['default']
     RoomSharePanel: typeof import('./src/components/hotel/RoomSharePanel.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

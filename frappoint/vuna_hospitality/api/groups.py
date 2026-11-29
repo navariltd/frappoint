@@ -135,3 +135,63 @@ def open_group_master_folio(block: str) -> dict:
 	_check_block(block)
 	group_blocks.open_master_folio(block)
 	return group_blocks.summary(block)
+
+
+# --------------------------------------------------------------------------- rooming lists (R2-3)
+
+
+def _rooming_rows(rows, filename: str | None, content: str | None) -> list[dict]:
+	from frappoint.vuna_hospitality.services import rooming_lists
+
+	if content:
+		return rooming_lists.read_file(filename or "", content)
+	return _parse(rows, [])
+
+
+@frappe.whitelist(methods=["POST"])
+@require_hospitality
+def preview_rooming_list(
+	block: str, rows: str | list | None = None, filename: str | None = None, content: str | None = None
+) -> dict:
+	"""Check a rooming list (rows, or an uploaded CSV or Excel file) without writing anything."""
+	from frappoint.vuna_hospitality.services import rooming_lists
+
+	_check_block(block)
+	frappe.only_for(group_blocks.RESERVATION_ROLES)
+	parsed = _rooming_rows(rows, filename, content)
+	result = rooming_lists.preview(block, parsed)
+	result.pop("_rows", None)
+	return {**result, "input": parsed}
+
+
+@frappe.whitelist(methods=["POST"])
+@require_hospitality
+def apply_rooming_list(
+	block: str,
+	rows: str | list,
+	place_valid_only: int | bool = 0,
+	override_reason: str | None = None,
+) -> dict:
+	"""Load a checked rooming list into the block in one transaction."""
+	from frappe.utils import cint
+
+	from frappoint.vuna_hospitality.services import rooming_lists
+
+	_check_block(block)
+	parsed = _parse(rows, [])
+	result = run_with_inventory_retry(
+		lambda: rooming_lists.apply(block, parsed, bool(cint(place_valid_only)), override_reason or None)
+	)
+	if not result.get("applied"):
+		# Nothing was written: undo anything a check touched.
+		frappe.db.rollback()
+	return {**result, "input": parsed, "summary": group_blocks.summary(block)}
+
+
+@frappe.whitelist()
+@require_hospitality
+def rooming_list_template() -> str:
+	"""A blank rooming list (CSV) with its columns and an example row."""
+	from frappoint.vuna_hospitality.services import rooming_lists
+
+	return rooming_lists.template_csv()
