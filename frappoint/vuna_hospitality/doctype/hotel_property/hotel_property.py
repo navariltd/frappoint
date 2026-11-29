@@ -80,6 +80,7 @@ class HotelProperty(Document):
 		self.validate_accounts()
 		self.validate_cost_center()
 		self.validate_taxes_and_levies()
+		self.validate_front_office()
 		self.validate_business_date_unchanged()
 
 	def validate_time_zone(self):
@@ -157,6 +158,40 @@ class HotelProperty(Document):
 			if levy.charge_code in seen:
 				frappe.throw(_("Nightly levy {0} is listed twice.").format(levy.charge_code))
 			seen.add(levy.charge_code)
+
+	def validate_front_office(self):
+		"""Compensation, relocation costs and the house account they go to (R2-6)."""
+		if self.compensation_charge_code:
+			code = frappe.db.get_value(
+				"Charge Code",
+				self.compensation_charge_code,
+				["transaction_type", "is_active", "item", "item_group"],
+				as_dict=True,
+			)
+			if not code or code.transaction_type != "Allowance" or not code.is_active or code.item:
+				frappe.throw(
+					_(
+						"Compensation Charge Code {0} must be an active Allowance code that covers an Item Group, not one Item."
+					).format(self.compensation_charge_code)
+				)
+		if self.relocation_charge_code:
+			code = frappe.db.get_value(
+				"Charge Code",
+				self.relocation_charge_code,
+				["transaction_type", "is_active", "item"],
+				as_dict=True,
+			)
+			if not code or code.transaction_type != "Paid-out" or not code.is_active or not code.item:
+				frappe.throw(
+					_("Relocation Charge Code {0} must be an active Paid-out code with a fixed Item.").format(
+						self.relocation_charge_code
+					)
+				)
+		if self.relocation_house_account and not self.is_new():
+			if frappe.db.get_value("House Account", self.relocation_house_account, "property") != self.name:
+				frappe.throw(
+					_("House Account {0} belongs to another property.").format(self.relocation_house_account)
+				)
 
 	def validate_business_date_unchanged(self):
 		if self.is_new() or self.flags.get(BUSINESS_DATE_FLAG):
