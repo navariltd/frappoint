@@ -222,7 +222,8 @@
    "fieldname": "room_post_clearing_account",
    "fieldtype": "Link",
    "label": "Room Post Clearing Account",
-   "options": "Account"
+   "options": "Account",
+   "description": "Where an outlet's POS sales charged to rooms wait until the folio is invoiced (decision D-5): the Room Post Mode of Payment's account for this company. A ledger of type Bank or Cash under current assets (ERPNext requires one of those types for a Mode of Payment account), used only for room posts, so it returns to zero as folios are invoiced."
   },
   {
    "fieldname": "breakage_income_account",
@@ -395,7 +396,7 @@
    "link_fieldname": "property"
   }
  ],
- "modified": "2026-11-18 10:00:00.000000",
+ "modified": "2026-11-29 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Hotel Property",

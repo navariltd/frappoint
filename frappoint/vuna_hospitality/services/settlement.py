@@ -177,6 +177,7 @@ TRANSFER_FIELDS = [
 	"reverses",
 	"sales_invoice",
 	"currency",
+	"accounting_mode",
 ]
 
 
@@ -242,6 +243,8 @@ def transfer(
 		"reason": (reason or "").strip() or None,
 		"approved_by": frappe.session.user,
 		"is_manual": True,
+		# A charge an outlet's POS invoice already recorded stays accounted there (R2-4).
+		"accounting_mode": line.accounting_mode,
 	}
 	gross = from_minor(part["gross"], line.currency)
 	target_label = frappe.db.get_value(folio.FOLIO, to_folio, "folio_label")
@@ -391,22 +394,29 @@ INVOICE_LINE_FIELDS = [
 
 
 def billable_lines(folio_name: str, currency: str) -> list:
-	"""The folio's lines the invoice bills: posted, not invoiced yet, not money in, and not
-	already accounted for by another document (design §17.2)."""
+	"""The folio's lines the invoice bills: posted, not invoiced yet, and not money in (§17.2)."""
 	return [
 		row
 		for row in folio._locked_lines(folio_name, *INVOICE_LINE_FIELDS)
-		if not row.sales_invoice
-		and row.transaction_type not in PAYMENT_TYPES
-		and row.accounting_mode != EXTERNALLY_ACCOUNTED
+		if not row.sales_invoice and row.transaction_type not in PAYMENT_TYPES
 	]
 
 
-def invoice_lines(lines, currency: str) -> dict:
+def clearing_account(property_name: str) -> str | None:
+	return frappe.db.get_value("Hotel Property", property_name, "room_post_clearing_account")
+
+
+def invoice_lines(lines, currency: str, clearing: str | None = None) -> dict:
 	"""Group `lines` into invoice lines and tax rows, in minor units.
 
-	Returns {"items": [{item, description, net}], "taxes": [{account, description, amount}],
-	"net", "tax", "gross", "lines": [names]}.
+	A line another document already accounted for, an outlet's POS invoice charged to the room
+	(R2-4, decision D-5), is billed at its gross with no tax, against the property's Room Post
+	Clearing Account (`clearing`): the POS invoice recorded the revenue and tax and put the amount
+	in that account, and this invoice moves it to the payee's receivable. Revenue and tax are
+	recorded once.
+
+	Returns {"items": [{item, description, net, income_account?}], "taxes": [{account,
+	description, amount}], "net", "tax", "gross", "lines": [names]}.
 	"""
 	items: dict[tuple, int] = defaultdict(int)
 	taxes: dict[str, int] = defaultdict(int)
@@ -428,14 +438,25 @@ def invoice_lines(lines, currency: str) -> dict:
 		if row.item not in item_names:
 			item_names[row.item] = frappe.db.get_value("Item", row.item, "item_name")
 		label = row.print_group or item_names[row.item]
-		items[(row.item, label)] += sign * to_minor(row.net_amount, currency)
+		if row.accounting_mode == EXTERNALLY_ACCOUNTED:
+			if not clearing:
+				frappe.throw(
+					_(
+						"Line {0} ({1}) was charged to the room from an outlet. Set the property's Room Post Clearing Account to invoice it."
+					).format(row.name, row.description_snapshot),
+					SettlementError,
+				)
+			items[(row.item, label, clearing)] += sign * gross
+			names.append(row.name)
+			continue
+		items[(row.item, label, None)] += sign * to_minor(row.net_amount, currency)
 		for account, value in _breakdown_minor(row, currency).items():
 			taxes[account] += sign * value
 		for entry in _breakdown(row):
 			tax_descriptions.setdefault(entry["account"], entry.get("description") or entry["account"])
 		names.append(row.name)
 
-	for (_item, label), net in items.items():
+	for (_item, label, _account), net in items.items():
 		if net < 0:
 			frappe.throw(
 				_("Credits on {0} are more than its charges. Check the reversals and transfers.").format(
@@ -450,8 +471,8 @@ def invoice_lines(lines, currency: str) -> dict:
 	tax = sum(taxes.values())
 	return {
 		"items": [
-			{"item": item, "description": label, "net": value}
-			for (item, label), value in items.items()
+			{"item": item, "description": label, "net": value, "income_account": account}
+			for (item, label, account), value in items.items()
 			if value
 		],
 		"taxes": [
@@ -487,9 +508,9 @@ def _folio_advances(folio_name: str, currency: str) -> dict[str, int]:
 
 def preview(folio_name: str) -> dict:
 	"""What settling the folio would invoice now, for the Folio Workspace."""
-	row = _row(folio.FOLIO, folio_name, ["name", "currency", "balance", "sales_invoice"])
+	row = _row(folio.FOLIO, folio_name, ["name", "property", "currency", "balance", "sales_invoice"])
 	currency = row.currency
-	lines = invoice_lines(billable_lines(folio_name, currency), currency)
+	lines = invoice_lines(billable_lines(folio_name, currency), currency, clearing_account(row.property))
 	paid = sum(_folio_advances(folio_name, currency).values())
 	return {
 		"items": [{**line, "net": from_minor(line["net"], currency)} for line in lines["items"]],
@@ -536,7 +557,7 @@ def settle(folio_name: str, *, transfer_to_ar: bool = False, override_reason: st
 	):
 		frappe.throw(_("A phone payment for folio {0} is still waiting.").format(folio_name), SettlementError)
 
-	lines = invoice_lines(billable_lines(folio_name, currency), currency)
+	lines = invoice_lines(billable_lines(folio_name, currency), currency, clearing_account(doc.property))
 	advances = _folio_advances(folio_name, currency)
 	outstanding = lines["gross"] - sum(advances.values())
 	balance = to_minor(row.balance, currency)
@@ -766,6 +787,8 @@ def _sales_invoice(doc, customer: str, company: str, lines: dict, *, is_return: 
 				"price_list_rate": rate,
 				"conversion_factor": 1,
 				"cost_center": prop.default_cost_center,
+				# Outlet charges already recorded as revenue clear the Room Post account (R2-4).
+				**({"income_account": line["income_account"]} if line.get("income_account") else {}),
 			},
 		)
 	taxes = [
@@ -924,11 +947,12 @@ def credit_note(transaction: str, reason: str) -> dict:
 			approved_by=frappe.session.user,
 			is_manual=True,
 			allow_closed=True,
+			accounting_mode=line.get("accounting_mode"),
 		)["name"]
 	)
 	# The credit note bills the reversal as the invoice billed the charge.
 	charged = frappe._dict({**line, "direction": folio.DEBIT, "sales_invoice": None})
-	lines = invoice_lines([charged], doc.currency)
+	lines = invoice_lines([charged], doc.currency, clearing_account(doc.property))
 	lines["lines"] = [reversal]
 	customer = frappe.db.get_value("Sales Invoice", line.sales_invoice, "customer")
 	company = frappe.db.get_value("Sales Invoice", line.sales_invoice, "company")
