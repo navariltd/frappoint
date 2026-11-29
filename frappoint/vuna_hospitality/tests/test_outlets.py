@@ -10,6 +10,7 @@ from frappoint.vuna_hospitality.tests.test_settlement import (
 	SettlementTestCase,
 	make_company_customer,
 )
+from frappoint.vuna_hospitality.tests.utils import hospitality_enabled
 
 ROOM_POST = "HSP Test Room Post"
 MASSAGE = "HSP-TEST-DEEP-TISSUE"
@@ -20,6 +21,10 @@ class OutletTestCase(SettlementTestCase):
 
 	def setUp(self):
 		super().setUp()
+		# The POS hooks are hospitality commands: switch the module on for each test, so the tests
+		# don't depend on the site's setting (CI's test site has it off).
+		self._hospitality = hospitality_enabled(True)
+		self._hospitality.__enter__()
 		company = self.prop.company
 		self.clearing = self.clearing_account(company)
 		make_mode(ROOM_POST, "General", company, self.clearing)
@@ -30,6 +35,7 @@ class OutletTestCase(SettlementTestCase):
 		)
 
 	def tearDown(self):
+		self._hospitality.__exit__(None, None, None)
 		super().tearDown()
 		frappe.clear_document_cache("Hospitality Settings", "Hospitality Settings")
 
