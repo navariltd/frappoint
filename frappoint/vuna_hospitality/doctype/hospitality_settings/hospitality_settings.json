@@ -231,8 +231,7 @@
    "fieldtype": "Link",
    "label": "Room Post Mode of Payment",
    "options": "Mode of Payment",
-   "default": "Room Post",
-   "description": "The Mode of Payment an outlet's POS uses to charge a bill to an in-house guest's room. Its account for each company must be that property's Room Post Clearing Account: the POS invoice records the sale there, and the folio's invoice clears it into the guest's or company's receivable, so the sale is counted once."
+   "description": "The Mode of Payment an outlet's POS uses to charge a bill to an in-house guest's room. Blank means the \"Room Post\" one every site gets. Its account for each company must be that property's Room Post Clearing Account: the POS invoice records the sale there, and the folio's invoice clears it into the guest's or company's receivable, so the sale is counted once."
   },
   {
    "fieldname": "booking_sources_section",

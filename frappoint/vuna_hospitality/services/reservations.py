@@ -1149,6 +1149,9 @@ def _install_room_post_mode() -> None:
 		"invoice_fields"
 	):
 		pos = frappe.get_single("POS Settings")
+		# ERPNext refuses a checkout field its invoice doesn't have yet (the custom field is a fixture).
+		if not frappe.get_meta(pos.invoice_type or "POS Invoice").has_field("custom_room_post_stay_guest"):
+			return
 		if not any(row.fieldname == "custom_room_post_stay_guest" for row in pos.invoice_fields):
 			pos.append(
 				"invoice_fields",
