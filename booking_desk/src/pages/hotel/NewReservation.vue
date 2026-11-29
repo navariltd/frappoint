@@ -19,7 +19,7 @@
 							required
 						/>
 					</label>
-					<label class="text-[12px] text-on-surface-variant">
+					<label v-if="!dayUse" class="text-[12px] text-on-surface-variant">
 						Departure
 						<input
 							v-model="departure"
@@ -29,6 +29,16 @@
 							required
 						/>
 					</label>
+					<div v-else class="grid grid-cols-2 gap-2">
+						<label class="text-[12px] text-on-surface-variant">
+							From
+							<input v-model="startTime" type="time" class="hotel-input" />
+						</label>
+						<label class="text-[12px] text-on-surface-variant">
+							Until
+							<input v-model="endTime" type="time" class="hotel-input" />
+						</label>
+					</div>
 					<label class="text-[12px] text-on-surface-variant">
 						Adults
 						<input
@@ -51,7 +61,7 @@
 					<button
 						type="submit"
 						class="col-span-2 md:col-span-1 rounded-lg bg-primary text-on-primary px-6 py-2 text-[13px] font-semibold disabled:opacity-50"
-						:disabled="searching || nights < 1"
+						:disabled="searching || (!dayUse && nights < 1)"
 					>
 						{{ searching ? "Searching…" : "Refresh" }}
 					</button>
@@ -74,8 +84,18 @@
 							/>
 						</label>
 					</div>
+					<label
+						class="col-span-2 md:col-span-5 flex items-center gap-2 text-[13px] text-on-surface"
+					>
+						<input v-model="dayUse" type="checkbox" />
+						Day use: a room for part of the day, on a day-use rate
+						<span v-if="dayUse" class="text-[12px] text-on-surface-variant"
+							>(leave the times empty for the whole day-use window)</span
+						>
+					</label>
 					<p class="col-span-2 md:col-span-5 text-[12px] text-on-surface-variant">
-						{{ nights }} night{{ nights === 1 ? "" : "s" }}
+						<template v-if="dayUse">Day use</template>
+						<template v-else>{{ nights }} night{{ nights === 1 ? "" : "s" }}</template>
 						<span v-if="businessDate">
 							· Business date {{ formatNight(businessDate) }}</span
 						>
@@ -326,9 +346,17 @@
 						Booking
 					</p>
 					<p class="text-[13px] text-on-surface">
-						{{ formatNight(arrival) }} → {{ formatNight(departure) }} ·
-						{{ nights }} night{{ nights === 1 ? "" : "s" }} · {{ adults }} adult{{
-							adults === 1 ? "" : "s"
+						<template v-if="dayUse">
+							Day use {{ formatNight(arrival) }}
+							<template v-if="startTime || endTime">
+								· {{ startTime || "…" }}–{{ endTime || "…" }}</template
+							>
+						</template>
+						<template v-else>
+							{{ formatNight(arrival) }} → {{ formatNight(departure) }} ·
+							{{ nights }} night{{ nights === 1 ? "" : "s" }}
+						</template>
+						· {{ adults }} adult{{ adults === 1 ? "" : "s"
 						}}<span v-if="children">, {{ children }} children</span>
 					</p>
 				</div>
@@ -467,6 +495,10 @@ const router = useRouter();
 
 const arrival = ref("");
 const departure = ref("");
+// Day use (R2-5): a stay of part of one day, between times inside the property's day-use window.
+const dayUse = ref(false);
+const startTime = ref("");
+const endTime = ref("");
 const adults = ref(2);
 const children = ref(0);
 // One age per child; an empty age is priced in the oldest child band.
@@ -566,7 +598,7 @@ const searchChanged = computed(
 	() =>
 		Boolean(selected.value) &&
 		(selected.value.arrival !== arrival.value ||
-			selected.value.departure !== departure.value ||
+			(!dayUse.value && selected.value.departure !== departure.value) ||
 			Number(selected.value.adults) !== Number(adults.value) ||
 			Number(selected.value.children || 0) !== Number(children.value || 0))
 );
@@ -588,7 +620,7 @@ watch(propertyName, () => {
 });
 
 // Changing the dates or guests searches again, after a short pause for typing.
-watch([arrival, departure, adults, children, () => knownAges().join(",")], () => {
+watch([arrival, departure, adults, children, dayUse, () => knownAges().join(",")], () => {
 	clearTimeout(searchTimer);
 	searchTimer = setTimeout(() => search(), 400);
 });
@@ -629,8 +661,7 @@ function canSearch() {
 	return (
 		propertyName.value &&
 		arrival.value &&
-		departure.value &&
-		nights.value >= 1 &&
+		(dayUse.value || (departure.value && nights.value >= 1)) &&
 		Number(adults.value) >= 1
 	);
 }
@@ -668,6 +699,7 @@ async function search({ force = false } = {}) {
 		adults: adults.value,
 		children: children.value,
 		childAges: knownAges(),
+		dayUse: dayUse.value,
 	};
 	const key = availabilityKey(params);
 	const cached = force ? null : readAvailability(key);
@@ -707,7 +739,14 @@ async function holdRooms() {
 					room_type: selected.value.room_type,
 					rate_plan: selected.value.rate_plan,
 					arrival: selected.value.arrival,
-					departure: selected.value.departure,
+					departure: dayUse.value ? null : selected.value.departure,
+					...(dayUse.value
+						? {
+								stay_type: "Day Use",
+								start_time: startTime.value || null,
+								end_time: endTime.value || null,
+						  }
+						: {}),
 					adults: selected.value.adults,
 					children: selected.value.children,
 					child_ages: selected.value.child_ages,

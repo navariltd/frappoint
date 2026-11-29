@@ -29,12 +29,8 @@ class RateSeason(Document):
 			)
 		if plan.property != self.property:
 			frappe.throw(_("Rate Plan {0} belongs to another property.").format(self.rate_plan))
-		if plan.rate_basis != "Night":
-			frappe.throw(
-				_("Seasons generate nightly rates; Rate Plan {0} is priced per day use.").format(
-					self.rate_plan
-				)
-			)
+		# A season generates a rate per date: a night's rate on a nightly plan, a day's rate on a Day
+		# Use plan (R2-5), both quoted from Room Rate Day.
 
 		seen = set()
 		for row in self.rates:

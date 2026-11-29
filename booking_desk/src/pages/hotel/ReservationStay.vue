@@ -34,10 +34,19 @@
 					</div>
 					<p class="text-[13px] text-on-surface-variant">
 						{{ stay.name }} · {{ stay.room_type_name }} · {{ stay.rate_plan_name }} ·
-						{{ formatNight(stay.arrival_date) }} →
-						{{ formatNight(stay.departure_date) }} ({{ stay.nights }} night{{
-							stay.nights === 1 ? "" : "s"
-						}})
+						<template v-if="stay.stay_type === 'Day Use'">
+							Day use {{ formatNight(stay.arrival_date) }},
+							{{ timeOf(stay.start_datetime) }}–{{ timeOf(stay.end_datetime) }}
+						</template>
+						<template v-else>
+							{{ formatNight(stay.arrival_date) }} →
+							{{ formatNight(stay.departure_date) }} ({{ stay.nights }} night{{
+								stay.nights === 1 ? "" : "s"
+							}})
+							<template v-if="stay.late_check_out_until">
+								· leaves at {{ timeOf(stay.late_check_out_until) }}</template
+							>
+						</template>
 					</p>
 				</div>
 				<div class="flex gap-2">
@@ -166,6 +175,33 @@
 					</li>
 				</ul>
 
+				<!-- Early check-in (R2-5) -->
+				<div
+					v-if="actions.early_check_in?.fee"
+					class="space-y-2 rounded-lg border border-tertiary bg-tertiary-container/30 px-3 py-2 text-[13px]"
+				>
+					<p>
+						Early check-in, {{ actions.early_check_in.minutes }} minutes before the
+						check-in time:
+						<b>{{ formatMoney(actions.early_check_in.fee, stay.currency) }}</b> goes on
+						the folio ({{ actions.early_check_in.policy_name }}).
+					</p>
+					<label
+						v-if="actions.can_override_room"
+						class="flex items-center gap-2 text-[12px]"
+					>
+						<input v-model="earlyFee.waive" type="checkbox" />
+						Waive it (manager)
+					</label>
+					<input
+						v-if="earlyFee.waive"
+						v-model="earlyFee.reason"
+						class="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-[13px]"
+						placeholder="Why the early check-in is free"
+						aria-label="Why the early check-in is free"
+					/>
+				</div>
+
 				<div class="flex flex-wrap gap-2">
 					<button
 						v-if="unregisteredAdults.length > 1 && actions.can_edit_guests"
@@ -179,7 +215,11 @@
 					<button
 						type="button"
 						class="rounded-lg bg-primary text-on-primary px-4 py-2 text-[13px] font-semibold disabled:opacity-50"
-						:disabled="busy || checkInBlockers.length > 0"
+						:disabled="
+							busy ||
+							checkInBlockers.length > 0 ||
+							(earlyFee.waive && !earlyFee.reason.trim())
+						"
 						@click="checkInNow()"
 					>
 						Check in
@@ -229,6 +269,78 @@
 
 			<!-- Independent sharers: stays sharing one room, each with its own bill (R2-1) -->
 			<RoomSharePanel v-if="actions.room_share" :stay="stay" @changed="onShareChanged" />
+
+			<!-- Late check-out (R2-5) -->
+			<section
+				v-if="actions.can_late_check_out"
+				class="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 space-y-3"
+				aria-label="Late check-out"
+			>
+				<div class="flex flex-wrap items-end gap-3">
+					<label class="text-[12px] text-on-surface-variant">
+						Late check-out on {{ formatNight(stay.departure_date) }} until
+						<input
+							v-model="late.until"
+							type="time"
+							class="mt-1 block rounded-lg border border-outline-variant px-3 py-2 text-[13px]"
+							@change="previewLate"
+						/>
+					</label>
+					<p class="pb-2 text-[12px] text-on-surface-variant">
+						<template v-if="stay.late_check_out_until">
+							Agreed until {{ timeOf(stay.late_check_out_until) }}.
+						</template>
+						Free within the grace period; a fee up to the latest time.
+					</p>
+				</div>
+				<template v-if="late.plan">
+					<p
+						class="text-[13px]"
+						:class="late.plan.status === 'refused' ? 'text-error' : 'text-on-surface'"
+					>
+						<template v-if="late.plan.status === 'refused'">{{
+							late.plan.reason
+						}}</template>
+						<template v-else-if="late.plan.status === 'not late'">
+							That isn't after the check-out time.
+						</template>
+						<template v-else-if="late.plan.status === 'free'">
+							Free: within the grace period.
+						</template>
+						<template v-else>
+							<b>{{ formatMoney(late.plan.fee, stay.currency) }}</b> goes on the
+							folio ({{ late.plan.policy_name }}).
+						</template>
+					</p>
+					<div
+						v-if="['free', 'fee'].includes(late.plan.status)"
+						class="flex flex-wrap items-center gap-3"
+					>
+						<label
+							v-if="late.plan.status === 'fee' && actions.can_override_room"
+							class="flex items-center gap-2 text-[12px]"
+						>
+							<input v-model="late.waive" type="checkbox" />
+							Waive the fee (manager)
+						</label>
+						<input
+							v-if="late.waive"
+							v-model="late.reason"
+							class="min-w-[220px] flex-1 rounded-lg border border-outline-variant px-3 py-2 text-[13px]"
+							placeholder="Why the late check-out is free"
+							aria-label="Why the late check-out is free"
+						/>
+						<button
+							type="button"
+							class="rounded-lg bg-primary text-on-primary px-4 py-2 text-[13px] font-semibold disabled:opacity-50"
+							:disabled="busy || (late.waive && !late.reason.trim())"
+							@click="agreeLate"
+						>
+							Agree the late check-out
+						</button>
+					</div>
+				</template>
+			</section>
 
 			<!-- Extend or shorten (F13) -->
 			<section
@@ -909,6 +1021,8 @@ import {
 	checkInGuestApi,
 	changeDepartureApi,
 	checkOutApi,
+	previewLateCheckOutApi,
+	setLateCheckOutApi,
 	departEarlyApi,
 	fetchMoveReasonsApi,
 	fetchRankedRoomsApi,
@@ -1064,11 +1178,46 @@ const canOverrideRoom = computed(
 );
 
 async function checkInNow(overrideReason = null) {
-	await run(() => checkInApi(stay.value.name, null, overrideReason));
+	await run(() =>
+		checkInApi(stay.value.name, null, overrideReason, {
+			waiveEarlyFee: earlyFee.waive,
+			earlyFeeReason: earlyFee.reason.trim(),
+		})
+	);
 	if (!error.value) {
 		checkInReview.value = false;
 		roomOverrideReason.value = "";
+		Object.assign(earlyFee, { waive: false, reason: "" });
 	}
+}
+
+// Early check-in and late check-out (R2-5).
+const earlyFee = reactive({ waive: false, reason: "" });
+const late = reactive({ until: "", plan: null, waive: false, reason: "" });
+
+function timeOf(value) {
+	return value ? String(value).slice(11, 16) : "";
+}
+
+async function previewLate() {
+	late.plan = null;
+	late.waive = false;
+	if (!late.until) return;
+	try {
+		late.plan = await previewLateCheckOutApi(stay.value.name, late.until);
+	} catch (e) {
+		error.value = hotelErrorMessage(e);
+	}
+}
+
+async function agreeLate() {
+	await run(() =>
+		setLateCheckOutApi(stay.value.name, late.until, {
+			waiveFee: late.waive,
+			waiveReason: late.reason.trim(),
+		})
+	);
+	if (!error.value) Object.assign(late, { until: "", plan: null, waive: false, reason: "" });
 }
 
 async function registerAll() {

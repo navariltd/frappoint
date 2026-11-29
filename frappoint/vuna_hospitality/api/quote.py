@@ -44,12 +44,24 @@ def search_availability(
 	rate_plan: str | None = None,
 	room_type: str | None = None,
 	child_ages: str | list | None = None,
+	day_use: int | bool = 0,
 ) -> list[dict]:
-	"""Quote every room type and rate plan for the stay; offered options first, cheapest first."""
+	"""Quote every room type and rate plan for the stay; offered options first, cheapest first.
+	With `day_use`, the Day Use plans for a day-use stay on `arrival` (R2-5)."""
+	from frappe.utils import cint
+
 	_check_access(property)
 	return [
 		result.as_dict()
 		for result in quote_service.search(
-			property, arrival, departure, adults, children, rate_plan, room_type, child_ages
+			property,
+			arrival,
+			departure or arrival,
+			adults,
+			children,
+			rate_plan,
+			room_type,
+			child_ages,
+			day_use=bool(cint(day_use)),
 		)
 	]

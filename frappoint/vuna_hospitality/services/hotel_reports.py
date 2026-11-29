@@ -88,6 +88,18 @@ def rooms_sold(property_name: str, from_date, to_date) -> dict:
 		},
 		fields=["night_date", "posting_state", "stay_reservation", "share_distribution"],
 	)
+	# Day use (R2-5) isn't a room sold for the night: its revenue counts, its room doesn't.
+	day_use = set(
+		frappe.get_all(
+			STAY,
+			filters={
+				"name": ["in", list({row.stay_reservation for row in rows}) or [""]],
+				"stay_type": "Day Use",
+			},
+			pluck="name",
+		)
+	)
+	rows = [row for row in rows if row.stay_reservation not in day_use]
 	shared_stays = {row.stay_reservation for row in rows if row.share_distribution}
 	room_of = (
 		dict(

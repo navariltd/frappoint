@@ -20,7 +20,7 @@ which a hold snapshots onto the stay.
 """
 
 from dataclasses import asdict, dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 import frappe
 from frappe import _
@@ -108,6 +108,7 @@ def quote(
 	override_restrictions: bool = False,
 	amendment: bool = False,
 	extra_available: dict | None = None,
+	day_use: bool = False,
 ) -> Quote:
 	"""Price one room type on one rate plan for the stay. Check `.offered` and `.reasons`.
 
@@ -116,15 +117,20 @@ def quote(
 	stay (the caller checks who may do that). An `amendment` (new nights for an existing stay)
 	isn't held to booking lead time. `extra_available` ({night: rooms}) are rooms kept off general
 	sale for this caller, such as a group block's unpicked allotment.
+
+	`day_use` quotes a day-use stay on a Day Use rate plan (R2-5): one day, the arrival date, priced
+	at that day's rate and bounded by the room type's day-use capacity instead of its nights.
 	"""
 	arrival, departure = getdate(arrival), getdate(departure)
+	if day_use:
+		departure = arrival + timedelta(days=1)
 	nights = nights_between(arrival, departure)
 	ages = normalize_child_ages(children, child_ages)
 	adults, children = cint(adults), len(ages)
 	if adults < 1:
 		frappe.throw(_("A stay needs at least one adult."))
 
-	plan = _get_rate_plan(rate_plan, property_name)
+	plan = _get_rate_plan(rate_plan, property_name, day_use)
 	room = _get_room_type(room_type, property_name)
 
 	result = Quote(
@@ -152,7 +158,10 @@ def quote(
 
 	for night in nights:
 		row = inventory.get((room.name, night))
-		available = cint(row["available"]) - cint(row["overbooking_limit"]) if row else 0
+		if day_use:
+			available = cint(row["day_use_capacity"]) - cint(row["day_use_sold"]) if row else 0
+		else:
+			available = cint(row["available"]) - cint(row["overbooking_limit"]) if row else 0
 		available += cint((extra_available or {}).get(night))
 		rate = rates.get(night)
 		reason = SOLD_OUT if available < 1 else NO_RATE if rate is None else None
@@ -239,12 +248,18 @@ def search(
 	rate_plan: str | None = None,
 	room_type: str | None = None,
 	child_ages=None,
+	day_use: bool = False,
 ) -> list[Quote]:
-	"""Quote every active room type on every active nightly rate plan (or the ones given).
+	"""Quote every active room type on every active nightly rate plan (or the ones given), or on
+	every Day Use plan for a day-use stay on `arrival` (R2-5).
 
 	Offered quotes come first, cheapest first.
 	"""
-	plan_filters = {"property": property_name, "is_active": 1, "rate_basis": "Night"}
+	plan_filters = {
+		"property": property_name,
+		"is_active": 1,
+		"rate_basis": "Day Use" if day_use else "Night",
+	}
 	if rate_plan:
 		plan_filters["name"] = rate_plan
 	room_filters = {"property": property_name, "is_active": 1}
@@ -256,14 +271,14 @@ def search(
 		"Room Type", filters=room_filters, pluck="name", order_by="sort_order, room_type_name"
 	)
 	quotes = [
-		quote(property_name, arrival, departure, rt, plan, adults, children, child_ages)
+		quote(property_name, arrival, departure, rt, plan, adults, children, child_ages, day_use=day_use)
 		for rt in room_types
 		for plan in plans
 	]
 	return sorted(quotes, key=lambda q: (not q.offered, q.total_minor if q.offered else 0, q.room_type_name))
 
 
-def _get_rate_plan(rate_plan: str, property_name: str):
+def _get_rate_plan(rate_plan: str, property_name: str, day_use: bool = False):
 	plan = frappe.db.get_value(
 		"Rate Plan",
 		rate_plan,
@@ -283,10 +298,10 @@ def _get_rate_plan(rate_plan: str, property_name: str):
 		frappe.throw(_("Rate Plan {0} does not belong to property {1}.").format(rate_plan, property_name))
 	if not plan.is_active:
 		frappe.throw(_("Rate Plan {0} is inactive.").format(plan.rate_plan_name))
-	if plan.rate_basis != "Night":
-		frappe.throw(
-			_("Rate Plan {0} is a day-use plan; quote day use separately.").format(plan.rate_plan_name)
-		)
+	if day_use and plan.rate_basis != "Day Use":
+		frappe.throw(_("Rate Plan {0} is for nights, not day use.").format(plan.rate_plan_name))
+	if not day_use and plan.rate_basis != "Night":
+		frappe.throw(_("Rate Plan {0} is a day-use plan; book it as day use.").format(plan.rate_plan_name))
 	return plan
 
 

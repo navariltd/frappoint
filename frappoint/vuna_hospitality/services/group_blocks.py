@@ -307,7 +307,12 @@ def _picked_up(block_name: str) -> dict:
 		return counts
 	for row in frappe.get_all(
 		OCCUPANCY,
-		filters={"hotel_booking": ["in", bookings], "allocation_state": ["in", ("Held", "Confirmed")]},
+		filters={
+			"hotel_booking": ["in", bookings],
+			"allocation_state": ["in", ("Held", "Confirmed")],
+			# Day use takes day-use rooms, not the block's nights (R2-5).
+			"occupancy_type": "Overnight",
+		},
 		fields=["room_type", "start_date", "end_date"],
 	):
 		for night in inventory.nights_between(row.start_date, row.end_date):
@@ -445,6 +450,10 @@ def check_pickup(block_name: str, prepared: list, override_reason: str | None = 
 	needs: dict = defaultdict(int)
 	flags = []
 	for p in prepared:
+		if p.get("day_use"):
+			# Day use takes one of the room type's day-use rooms, not the block's (R2-5).
+			flags.append(None)
+			continue
 		short = []
 		for night in inventory.nights_between(p.arrival, p.departure):
 			key = (p.room_type, night)

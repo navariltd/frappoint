@@ -19,6 +19,14 @@ frappe.ui.form.on("Hotel Property", {
 		frm.set_query("default_cost_center", () => ({
 			filters: { company: frm.doc.company, is_group: 0 },
 		}));
+		[
+			["early_check_in_policy", "Early Check-in"],
+			["late_check_out_policy", "Late Check-out"],
+		].forEach(([fieldname, policy_type]) => {
+			frm.set_query(fieldname, () => ({
+				filters: { property: frm.doc.name, policy_type, is_active: 1 },
+			}));
+		});
 	},
 
 	onload(frm) {

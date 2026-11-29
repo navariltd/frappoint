@@ -21,6 +21,13 @@ class HotelPolicy(Document):
 			if self.policy_type != "Cancellation":
 				self.free_until_hours_before_arrival = 0
 			self.validate_value(self.fee_type, self.fee_value, "Fee Value")
+		# Grace and latest time belong to early check-in and late check-out (R2-5).
+		if self.policy_type not in ("Early Check-in", "Late Check-out"):
+			self.grace_minutes = 0
+		if self.policy_type != "Late Check-out":
+			self.latest_time = None
+		elif self.fee_type == "Full Stay":
+			frappe.throw(_("A late check-out fee is a fixed amount, one night, or a percentage of a night."))
 
 	def validate_value(self, kind, value, label):
 		if kind not in VALUE_TYPES:

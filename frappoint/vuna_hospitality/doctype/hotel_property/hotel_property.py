@@ -132,6 +132,23 @@ class HotelProperty(Document):
 			assert_fixed_revenue_code(self.breakage_charge_code, _("Breakage Charge Code"))
 		if self.policy_fee_charge_code:
 			assert_fixed_revenue_code(self.policy_fee_charge_code, _("Policy Fee Charge Code"))
+		# Early check-in and late check-out fees (R2-5) come from the property's own policies.
+		for field, policy_type in (
+			("early_check_in_policy", "Early Check-in"),
+			("late_check_out_policy", "Late Check-out"),
+		):
+			policy = self.get(field)
+			if policy and frappe.db.get_value("Hotel Policy", policy, ["policy_type", "property"]) != (
+				policy_type,
+				self.name,
+			):
+				frappe.throw(
+					_("{0} must be a {1} policy of this property.").format(
+						_(self.meta.get_label(field)), _(policy_type)
+					)
+				)
+		if self.day_use_start and self.day_use_end and self.day_use_end <= self.day_use_start:
+			frappe.throw(_("The day-use window must end after it starts."))
 		seen = set()
 		for levy in self.nightly_levies:
 			assert_fixed_revenue_code(levy.charge_code, _("Nightly levy row {0}").format(levy.idx))

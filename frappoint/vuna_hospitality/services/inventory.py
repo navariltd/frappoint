@@ -381,6 +381,43 @@ def release(room_type: str, arrival, departure, kind: str = HELD, quantity: int 
 	return _apply(needed, rows, {kind: -1})
 
 
+def acquire_day_use(room_type: str, day) -> list[str]:
+	"""Take one of the room type's day-use rooms on `day` (R2-5), or refuse when they are all sold.
+
+	Day use is counted apart from nights (`day_use_sold`, bounded by the room type's
+	`day_use_capacity`): it uses a room between one night's guest leaving and the next arriving, so
+	it never takes a night from general availability.
+	"""
+	key = (room_type, getdate(day))
+	ensure_rows({room_type}, {key[1]})
+	rows = lock_rows({room_type}, {key[1]})
+	row = rows.get(key)
+	if not row or cint(row.day_use_capacity) - cint(row.day_use_sold) < 1:
+		raise InventoryUnavailableError(
+			_("{0} has no day-use room left on {1}.").format(
+				frappe.db.get_value("Room Type", room_type, "room_type_name") or room_type,
+				frappe.format(key[1], "Date"),
+			),
+			room_type=room_type,
+			night=key[1],
+		)
+	return _apply({key: 1}, rows, {"day_use_sold": +1})
+
+
+def release_day_use(room_type: str, day) -> list[str]:
+	"""Give back a day-use room taken by `acquire_day_use`."""
+	key = (room_type, getdate(day))
+	rows = lock_rows({room_type}, {key[1]})
+	row = rows.get(key)
+	if not row or cint(row.day_use_sold) < 1:
+		frappe.throw(
+			_(
+				"Cannot release a day-use room for {0} on {1}: none recorded. Run an inventory rebuild."
+			).format(room_type, frappe.format(key[1], "Date"))
+		)
+	return _apply({key: 1}, rows, {"day_use_sold": -1})
+
+
 def convert(
 	room_type: str, arrival, departure, quantity: int = 1, from_kind: str = HELD, to_kind: str = SOLD
 ) -> list[str]:
