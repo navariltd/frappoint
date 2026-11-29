@@ -176,6 +176,13 @@ const pageMeta = {
 		description: "A stay's folios: charges, payments and settlement.",
 		tag: "Detail",
 	},
+	HotelFrontOffice: {
+		sectionLabel: "Hotel",
+		title: "Front Office",
+		description:
+			"Wake-up calls, lost property, incidents, and guests walked when the hotel is full.",
+		tag: "List",
+	},
 	HotelServiceOrders: {
 		sectionLabel: "Hotel",
 		title: "Service Orders",

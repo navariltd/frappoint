@@ -265,7 +265,12 @@
 												"
 												>{{ option.reasons.join(", ")
 												}}<template v-if="bookable(option)">
-													· a manager can override</template
+													·
+													{{
+														option.overbookable
+															? "you can overbook it"
+															: "a manager can override"
+													}}</template
 												></span
 											>
 										</p>
@@ -410,13 +415,25 @@
 					v-if="selected && !selected.offered"
 					class="block rounded-lg border border-tertiary bg-tertiary-container/30 p-3 text-[12px] text-on-surface"
 				>
-					<span class="font-semibold">Booking against a restriction:</span>
-					{{ selected.reasons.join(", ") }}. The reason is recorded on the stay.
+					<template v-if="selected.overbookable">
+						<span class="font-semibold">Overbooking:</span>
+						{{ selected.room_type_name }} is sold out. This books into its overbooking
+						limit; if everyone arrives, a guest is walked to a partner hotel. The
+						reason is recorded on the stay.
+					</template>
+					<template v-else>
+						<span class="font-semibold">Booking against a restriction:</span>
+						{{ selected.reasons.join(", ") }}. The reason is recorded on the stay.
+					</template>
 					<textarea
 						v-model="overrideReason"
 						rows="2"
 						class="hotel-input"
-						placeholder="Why is this stay allowed?"
+						:placeholder="
+							selected.overbookable
+								? 'Why overbook? (an expected no-show, a regular guest)'
+								: 'Why is this stay allowed?'
+						"
 					/>
 				</label>
 
@@ -645,9 +662,14 @@ function clearResults() {
 	planFilter.value = "";
 }
 
-/** Offered, or held back only by restrictions this user may override. */
+/** Offered, held back only by restrictions this user may override, or sold out within an
+ * overbooking limit this user may book into (R2-6). */
 function bookable(option) {
-	return option.offered || (option.overridable && hotel.canOverrideRestrictions);
+	return (
+		option.offered ||
+		(option.overridable && hotel.canOverrideRestrictions) ||
+		(option.overbookable && hotel.canOverbook)
+	);
 }
 
 function isSelected(option) {
@@ -752,9 +774,13 @@ async function holdRooms() {
 					child_ages: selected.value.child_ages,
 					lead_guest: guest.value.name,
 					notes: notes.value || null,
-					restriction_override_reason: selected.value.offered
-						? null
-						: overrideReason.value.trim(),
+					restriction_override_reason:
+						selected.value.offered || selected.value.overbookable
+							? null
+							: overrideReason.value.trim(),
+					overbooking_reason: selected.value.overbookable
+						? overrideReason.value.trim()
+						: null,
 				},
 			],
 			bookingDetails: {

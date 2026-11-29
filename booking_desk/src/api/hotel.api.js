@@ -140,6 +140,30 @@ export const HOTEL_ENDPOINTS = {
 	createServiceOrder: `${HOSPITALITY_API}.service_orders.create_service_order`,
 	fulfilServiceOrder: `${HOSPITALITY_API}.service_orders.fulfil_service_order`,
 	cancelServiceOrder: `${HOSPITALITY_API}.service_orders.cancel_service_order`,
+	// Front office extras (R2-6).
+	wakeUpCalls: `${HOSPITALITY_API}.front_office.get_wake_up_calls`,
+	scheduleWakeUpCall: `${HOSPITALITY_API}.front_office.schedule_wake_up_call`,
+	recordWakeUpCall: `${HOSPITALITY_API}.front_office.record_wake_up_call`,
+	cancelWakeUpCall: `${HOSPITALITY_API}.front_office.cancel_wake_up_call`,
+	frontOfficeStays: `${HOSPITALITY_API}.front_office.get_front_office_stays`,
+	lostAndFound: `${HOSPITALITY_API}.front_office.get_lost_and_found`,
+	lostItemCustody: `${HOSPITALITY_API}.front_office.get_lost_and_found_custody`,
+	logLostItem: `${HOSPITALITY_API}.front_office.log_lost_item`,
+	moveLostItem: `${HOSPITALITY_API}.front_office.move_lost_item`,
+	claimLostItem: `${HOSPITALITY_API}.front_office.claim_lost_item`,
+	releaseLostItemClaim: `${HOSPITALITY_API}.front_office.release_lost_item_claim`,
+	handBackLostItem: `${HOSPITALITY_API}.front_office.hand_back_lost_item`,
+	disposeLostItem: `${HOSPITALITY_API}.front_office.dispose_lost_item`,
+	incidents: `${HOSPITALITY_API}.front_office.get_incidents`,
+	incident: `${HOSPITALITY_API}.front_office.get_incident`,
+	reportIncident: `${HOSPITALITY_API}.front_office.report_incident`,
+	updateIncident: `${HOSPITALITY_API}.front_office.update_incident`,
+	compensateIncident: `${HOSPITALITY_API}.front_office.compensate_incident`,
+	chargeIncidentDamage: `${HOSPITALITY_API}.front_office.charge_incident_damage`,
+	resolveIncident: `${HOSPITALITY_API}.front_office.resolve_incident`,
+	reopenIncident: `${HOSPITALITY_API}.front_office.reopen_incident`,
+	relocations: `${HOSPITALITY_API}.front_office.get_relocations`,
+	relocateGuest: `${HOSPITALITY_API}.front_office.relocate_guest`,
 	searchOrderItems: `${HOSPITALITY_API}.service_orders.search_order_items`,
 	orderItem: `${HOSPITALITY_API}.service_orders.get_order_item`,
 	guestMessages: `${HOSPITALITY_API}.guest_communication.get_guest_messages`,
@@ -874,3 +898,130 @@ export const cancelServiceOrderApi = (order, reason) =>
 export const searchOrderItemsApi = (text) => request(HOTEL_ENDPOINTS.searchOrderItems, { text });
 export const fetchOrderItemApi = (property, item) =>
 	request(HOTEL_ENDPOINTS.orderItem, { property, item });
+
+// Front office extras (R2-6): wake-up calls, lost and found, incidents, overbooking and walks.
+const orNull = (value) => (value === undefined || value === "" ? null : value);
+const requestId = () =>
+	window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+export const fetchFrontOfficeStaysApi = (property) =>
+	request(HOTEL_ENDPOINTS.frontOfficeStays, { property });
+
+export const fetchWakeUpCallsApi = (property, date) =>
+	request(HOTEL_ENDPOINTS.wakeUpCalls, { property, date: orNull(date) });
+export const scheduleWakeUpCallApi = ({ stay, callAt, recurrence, stayGuest, notes }) =>
+	request(HOTEL_ENDPOINTS.scheduleWakeUpCall, {
+		stay,
+		call_at: callAt,
+		recurrence,
+		stay_guest: orNull(stayGuest),
+		notes: orNull(notes),
+	});
+export const recordWakeUpCallApi = (call, answered, notes) =>
+	request(HOTEL_ENDPOINTS.recordWakeUpCall, {
+		call,
+		answered: answered ? 1 : 0,
+		notes: orNull(notes),
+	});
+export const cancelWakeUpCallApi = (call, reason) =>
+	request(HOTEL_ENDPOINTS.cancelWakeUpCall, { call, reason });
+
+export const fetchLostAndFoundApi = (property, { status, text } = {}) =>
+	request(HOTEL_ENDPOINTS.lostAndFound, {
+		property,
+		status: orNull(status),
+		text: orNull(text),
+	});
+export const fetchLostItemCustodyApi = (item) =>
+	request(HOTEL_ENDPOINTS.lostItemCustody, { item });
+export const logLostItemApi = (property, item) =>
+	request(HOTEL_ENDPOINTS.logLostItem, {
+		property,
+		description: item.description,
+		storage_location: item.storageLocation,
+		category: orNull(item.category),
+		value_class: orNull(item.valueClass),
+		found_location: orNull(item.foundLocation),
+		found_by_name: orNull(item.foundBy),
+		stay: orNull(item.stay),
+		notes: orNull(item.notes),
+	});
+export const moveLostItemApi = (item, toLocation, notes) =>
+	request(HOTEL_ENDPOINTS.moveLostItem, { item, to_location: toLocation, notes: orNull(notes) });
+export const claimLostItemApi = (item, { claimedBy, verification, contact }) =>
+	request(HOTEL_ENDPOINTS.claimLostItem, {
+		item,
+		claimed_by: claimedBy,
+		verification,
+		contact: orNull(contact),
+	});
+export const releaseLostItemClaimApi = (item, reason) =>
+	request(HOTEL_ENDPOINTS.releaseLostItemClaim, { item, reason });
+export const handBackLostItemApi = (item, { method, handedTo, shippingReference, notes }) =>
+	request(HOTEL_ENDPOINTS.handBackLostItem, {
+		item,
+		method,
+		handed_to: orNull(handedTo),
+		shipping_reference: orNull(shippingReference),
+		notes: orNull(notes),
+	});
+export const disposeLostItemApi = (item, outcome, notes) =>
+	request(HOTEL_ENDPOINTS.disposeLostItem, { item, outcome, notes });
+
+export const fetchIncidentsApi = (property, { status, category } = {}) =>
+	request(HOTEL_ENDPOINTS.incidents, {
+		property,
+		status: orNull(status),
+		category: orNull(category),
+	});
+export const fetchIncidentApi = (incident) => request(HOTEL_ENDPOINTS.incident, { incident });
+export const reportIncidentApi = (property, incident) =>
+	request(HOTEL_ENDPOINTS.reportIncident, {
+		property,
+		title: incident.title,
+		category: incident.category,
+		severity: incident.severity,
+		location: orNull(incident.location),
+		stay: orNull(incident.stay),
+		description: orNull(incident.description),
+		restricted: incident.restricted ? 1 : 0,
+	});
+export const updateIncidentApi = (incident, text) =>
+	request(HOTEL_ENDPOINTS.updateIncident, { incident, text });
+export const compensateIncidentApi = (incident, transaction, amount, reason) =>
+	request(HOTEL_ENDPOINTS.compensateIncident, {
+		incident,
+		transaction,
+		amount,
+		reason,
+		request_id: requestId(),
+	});
+export const chargeIncidentDamageApi = (incident, item, amount, description) =>
+	request(HOTEL_ENDPOINTS.chargeIncidentDamage, {
+		incident,
+		item,
+		amount,
+		description: orNull(description),
+		request_id: requestId(),
+	});
+export const resolveIncidentApi = (incident, resolution) =>
+	request(HOTEL_ENDPOINTS.resolveIncident, { incident, resolution });
+export const reopenIncidentApi = (incident, reason) =>
+	request(HOTEL_ENDPOINTS.reopenIncident, { incident, reason });
+
+export const fetchRelocationsApi = (property) =>
+	request(HOTEL_ENDPOINTS.relocations, { property });
+export const relocateGuestApi = (walk) =>
+	request(HOTEL_ENDPOINTS.relocateGuest, {
+		stay: walk.stay,
+		partner_property: walk.partnerProperty,
+		reason: walk.reason,
+		reason_notes: orNull(walk.reasonNotes),
+		partner_contact: orNull(walk.partnerContact),
+		partner_confirmation: orNull(walk.partnerConfirmation),
+		nights: orNull(walk.nights),
+		room_cost: walk.roomCost || 0,
+		transport_cost: walk.transportCost || 0,
+		transport: orNull(walk.transport),
+		guest_communication: orNull(walk.guestCommunication),
+	});
