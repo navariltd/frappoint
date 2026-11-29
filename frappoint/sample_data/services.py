@@ -1,7 +1,13 @@
 """The services sample: a small spa's catalogue, rooms, therapists, shifts and a week of bookings."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.utils import add_days, getdate
+
+SHIFT_MODULE = (
+	"frappoint.frappoint.doctype.service_provider_shift_assignment.service_provider_shift_assignment"
+)
 
 UNIT_TYPE = "Sample Treatment Room"
 ITEM_GROUP = "Sample Spa Treatments"
@@ -175,7 +181,10 @@ def generate(company: str, progress=None) -> dict:
 			}
 		)
 		shift.insert(ignore_permissions=True)
-		shift.submit()
+		# The shift would queue its availability refresh; it is worked out below instead, so a
+		# worker doesn't wait on this job's locks to do the same.
+		with patch(f"{SHIFT_MODULE}.enqueue_targeted_counter_refresh"):
+			shift.submit()
 		providers.append(provider)
 	# The shifts queue their availability; the sample books now, so it is worked out here.
 	from frappoint.frappoint.services.availability_projector import refresh_targeted_counters
