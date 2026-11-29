@@ -103,8 +103,12 @@ def take_payment(
 	phone: str | None = None,
 	reference_no: str | None = None,
 	request_id: str | None = None,
+	tendered_amount: float | None = None,
+	rate: float | None = None,
+	rate_reason: str | None = None,
 ) -> dict:
-	"""Take a payment split across folios. Send the same `request_id` on a retry."""
+	"""Take a payment split across folios. Send the same `request_id` on a retry. Foreign-currency
+	cash takes `tendered_amount` (and a supervisor's `rate` with `rate_reason`)."""
 	_check_property(property)
 	request_id = (request_id or "").strip() or frappe.generate_hash(length=16)
 	name = run_with_inventory_retry(
@@ -116,6 +120,9 @@ def take_payment(
 			phone=phone,
 			reference_no=reference_no,
 			request_id=request_id,
+			tendered_amount=tendered_amount,
+			rate=rate if rate not in (None, "") else None,
+			rate_reason=rate_reason or None,
 		)
 	)
 	return get_payment(name)
@@ -135,6 +142,9 @@ def get_payment(payment: str) -> dict:
 		"mode_of_payment": doc.mode_of_payment,
 		"payment_entry": doc.payment_entry,
 		"reason": doc.reason,
+		"tendered_currency": doc.tendered_currency,
+		"tendered_amount": doc.tendered_amount,
+		"exchange_rate": doc.exchange_rate,
 		"splits": [{"guest_folio": row.guest_folio, "amount": row.amount} for row in doc.splits],
 	}
 

@@ -43,9 +43,13 @@ def take_deposit(
 	phone: str | None = None,
 	reference_no: str | None = None,
 	request_id: str | None = None,
+	tendered_amount: float | None = None,
+	rate: float | None = None,
+	rate_reason: str | None = None,
 ) -> dict:
 	"""Take the deposit, or part of it. An M-Pesa deposit waits for the guest to pay on the phone.
-	Send the same `request_id` on a retry so it is taken once."""
+	Send the same `request_id` on a retry so it is taken once. Foreign-currency cash takes
+	`tendered_amount` (R2-5)."""
 	stay = _check(deposit, CASHIER_ROLES)
 	request_id = (request_id or "").strip() or frappe.generate_hash(length=16)
 	payment = run_with_inventory_retry(
@@ -57,6 +61,9 @@ def take_deposit(
 			phone=phone,
 			reference_no=reference_no,
 			request_id=request_id,
+			tendered_amount=tendered_amount,
+			rate=rate if rate not in (None, "") else None,
+			rate_reason=rate_reason or None,
 		)
 	)
 	details = deposits.deposit_details(stay)
