@@ -187,7 +187,7 @@ def setup(company: str, progress=None) -> str:
 			"property_code": CODE,
 			"company": company,
 			"currency": currency,
-			"time_zone": frappe.db.get_value("System Settings", None, "time_zone") or "Africa/Nairobi",
+			"time_zone": frappe.db.get_single_value("System Settings", "time_zone") or "Africa/Nairobi",
 			"check_in_time": "14:00:00",
 			"check_out_time": "10:00:00",
 			"turnover_minutes": 60,

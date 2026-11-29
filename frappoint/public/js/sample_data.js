@@ -16,17 +16,20 @@ frappoint.sample_data.show = function (frm, scope, state) {
 	const group = __("Sample Data");
 	const running = ["Generating", "Removing"].includes(state.status);
 	const describe = {
-		"": __("No sample data. Generate it to try the desk with a ready-made spa{0}.", [
+		"":
 			scope === "Hotel and Services"
-				? __(" and a 20-room hotel with two weeks of history")
-				: "",
-		]),
+				? __(
+						"No sample data. Generate it to try the desk with a ready-made spa and a 20-room hotel with two weeks of history."
+				  )
+				: __("No sample data. Generate it to try the desk with a ready-made spa."),
 		Generating: __("Generating sample data: {0}", [state.message || ""]),
 		Removing: __("Removing sample data: {0}", [state.message || ""]),
-		Ready: __("Sample data is in {0}{1}. Remove it before going live.", [
-			state.company,
-			state.property ? __(" (hotel {0})", [state.property]) : "",
-		]),
+		Ready: state.property
+			? __("Sample data is in {0}, with the hotel {1}. Remove it before going live.", [
+					state.company,
+					state.property,
+			  ])
+			: __("Sample data is in {0}. Remove it before going live.", [state.company]),
 		Failed: __("{0} Remove the sample data to clear what was made.", [state.message || ""]),
 	};
 	frm.set_intro(

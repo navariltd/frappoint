@@ -95,7 +95,7 @@ def remove(company: str | None, property_name: str | None, progress=None) -> dic
 			continue
 		deleted += _delete_rows(row.reference_doctype, {"name": row.reference_name})
 	if company and frappe.db.exists("Company", company):
-		frappe.db.set_value("Global Defaults", None, "demo_company", "")
+		frappe.db.set_single_value("Global Defaults", "demo_company", "")
 		frappe.delete_doc("Company", company, ignore_permissions=True, force=True)
 		deleted += 1
 	# Whatever of the company the deletion left (an account another company's record referred to).
