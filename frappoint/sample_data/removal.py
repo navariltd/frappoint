@@ -8,6 +8,8 @@
    and whatever else the sample inserted. Documents another record still uses are skipped and
    reported, never forced.
 4. ERPNext deletes the company, with its chart of accounts, cost centres and warehouses.
+5. What the sample's documents left outside their own tables goes too: the spa therapists' and
+   rooms' availability counters, and the search index entries of everything deleted.
 """
 
 import frappe
@@ -19,14 +21,17 @@ from frappoint.sample_data.tracker import RECORD, recorded
 COMPANY_MASTERS = ("Company", "Account", "Cost Center", "Warehouse", "Department")
 
 
-def _delete_rows(doctype: str, filters: dict) -> int:
+def _delete_rows(doctype: str, filters: dict, deleted: set | None = None) -> int:
 	"""Delete matching rows and their child rows, without the documents' own rules: everything
-	here is sample data, and its rules would refuse deleting posted records."""
+	here is sample data, and its rules would refuse deleting posted records. The deleted
+	documents are added to `deleted`."""
 	if not frappe.db.table_exists(doctype):
 		return 0
 	names = frappe.get_all(doctype, filters=filters, pluck="name")
 	if not names:
 		return 0
+	if deleted is not None:
+		deleted.update((doctype, name) for name in names)
 	for field in frappe.get_meta(doctype).get_table_fields():
 		frappe.db.delete(field.options, {"parenttype": doctype, "parent": ["in", names]})
 	frappe.db.delete(doctype, {"name": ["in", names]})
@@ -57,6 +62,8 @@ def _property_doctypes() -> list[str]:
 def remove(company: str | None, property_name: str | None, progress=None) -> dict:
 	"""Delete the sample. Returns {"deleted", "kept"}: kept lists documents still in use."""
 	deleted = 0
+	records = recorded()
+	gone = {(row.reference_doctype, row.reference_name) for row in records}
 	if company and frappe.db.exists("Company", company):
 		from erpnext.setup.demo import create_transaction_deletion_record
 
@@ -65,13 +72,19 @@ def remove(company: str | None, property_name: str | None, progress=None) -> dic
 			progress(_("Deleted the sample company's transactions"))
 	if property_name:
 		for doctype in _property_doctypes():
-			deleted += _delete_rows(doctype, {"property": property_name})
-		deleted += _delete_rows("Hotel Property", {"name": property_name})
+			deleted += _delete_rows(doctype, {"property": property_name}, gone)
+		deleted += _delete_rows("Hotel Property", {"name": property_name}, gone)
 		if progress:
 			progress(_("Deleted the sample hotel's records"))
 
+	# The availability counters of the sample's therapists and treatment rooms, written directly.
+	resources = [
+		row.reference_name for row in records if row.reference_doctype in ("Service Provider", "Service Unit")
+	]
+	if resources:
+		frappe.db.delete("Resource Availability Counter", {"resource_reference": ["in", resources]})
+
 	kept = []
-	records = recorded()
 	for row in reversed(records):
 		if row.reference_doctype in COMPANY_MASTERS or not frappe.db.exists(
 			row.reference_doctype, row.reference_name
@@ -91,8 +104,23 @@ def remove(company: str | None, property_name: str | None, progress=None) -> dic
 			row.reference_doctype, row.reference_name
 		):
 			kept.append(f"{row.reference_doctype} {row.reference_name}")
+	_clear_search_index(gone)
 	frappe.db.delete(RECORD)
 	return {"deleted": deleted, "kept": kept}
+
+
+def _clear_search_index(documents: set) -> None:
+	"""Search entries of documents deleted without their own rules (which would remove them)."""
+	by_doctype: dict[str, list[str]] = {}
+	for doctype, name in documents:
+		by_doctype.setdefault(doctype, []).append(name)
+	for doctype, names in by_doctype.items():
+		missing = set(names) - set(frappe.get_all(doctype, filters={"name": ["in", names]}, pluck="name"))
+		missing_list = list(missing)
+		for start in range(0, len(missing_list), 500):
+			frappe.db.delete(
+				"__global_search", {"doctype": doctype, "name": ["in", missing_list[start : start + 500]]}
+			)
 
 
 # Masters a site's own records may come to use after the sample made them.
