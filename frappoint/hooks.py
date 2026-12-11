@@ -1,3 +1,7 @@
+from frappoint.vuna_hospitality.constants import HOSPITALITY_ROLES as _HOSPITALITY_ROLES
+from frappoint.vuna_hospitality.constants import OPTIONAL_PROPERTY_DOCTYPES as _OPTIONAL_PROPERTY_DOCTYPES
+from frappoint.vuna_hospitality.constants import PROPERTY_SCOPED_DOCTYPES as _PROPERTY_SCOPED_DOCTYPES
+
 app_name = "frappoint"
 app_title = "Frappe Appointments"
 app_publisher = "Navari LTD"
@@ -64,6 +68,7 @@ fixtures = [
 					"Service Manager",
 					"Operations Manager",
 					"Customer",
+					*_HOSPITALITY_ROLES,
 				],
 			]
 		],
@@ -71,7 +76,29 @@ fixtures = [
 	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Booking Desk"]]]},
 	{
 		"doctype": "Custom Field",
-		"filters": [["name", "in", ["Customer-custom_visible_on_booking_desk"]]],
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"Customer-custom_visible_on_booking_desk",
+					# Hotel settlement (F11)
+					"Sales Invoice-custom_guest_folio",
+					# Outlet room posting (R2-4)
+					"POS Invoice-custom_room_post_stay_guest",
+					"POS Invoice-custom_room_post_room",
+					"Sales Invoice-custom_room_post_stay_guest",
+					"Sales Invoice-custom_room_post_room",
+					# Sales Partner commission payout
+					"Sales Partner-custom_supplier",
+					"Sales Invoice-custom_commission_purchase_invoice",
+					"Selling Settings-custom_partner_commission_tab",
+					"Selling Settings-custom_commission_payable_on",
+					"Selling Settings-custom_commission_item",
+					"Selling Settings-custom_commission_supplier_group",
+				],
+			]
+		],
 	},
 ]
 
@@ -97,7 +124,12 @@ app_include_js = ["/assets/frappoint/booking_desk/booking_desk.bundle.js"]
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-# doctype_js = {"doctype" : "public/js/doctype.js"}
+doctype_js = {
+	"Sales Partner": "public/js/sales_partner.js",
+	# Generate and remove sample data (frappoint/sample_data).
+	"Booking Desk Settings": "public/js/sample_data.js",
+	"Hospitality Settings": "public/js/sample_data.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
@@ -138,6 +170,10 @@ app_include_js = ["/assets/frappoint/booking_desk/booking_desk.bundle.js"]
 
 # before_install = "frappoint.install.before_install"
 after_install = "frappoint.setup.setup.execute"
+after_migrate = [
+	"frappoint.vuna_hospitality.doctype.hospitality_settings.hospitality_settings.sync_hospitality_visibility",
+	"frappoint.vuna_hospitality.services.reservations.install_hospitality_defaults",
+]
 
 # Uninstallation
 # ------------
@@ -171,13 +207,32 @@ after_install = "frappoint.setup.setup.execute"
 # -----------
 # Permissions evaluated in scripted ways
 
-# permission_query_conditions = {
-# 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
-# }
-#
-# has_permission = {
-# 	"Event": "frappe.desk.doctype.event.event.has_permission",
-# }
+# Hotel data is filtered by Hotel Property. Each hospitality feature adds its
+# DocTypes to PROPERTY_SCOPED_DOCTYPES in vuna_hospitality/constants.py.
+permission_query_conditions = {
+	**{
+		doctype: "frappoint.vuna_hospitality.services.property_scope.get_permission_query_conditions"
+		for doctype in _PROPERTY_SCOPED_DOCTYPES
+	},
+	**{
+		doctype: "frappoint.vuna_hospitality.services.property_scope.get_optional_permission_query_conditions"
+		for doctype in _OPTIONAL_PROPERTY_DOCTYPES
+	},
+	# Restricted incidents (injury, security) only for managers and the data protection officer.
+	"Guest Incident": "frappoint.vuna_hospitality.services.incidents.get_permission_query_conditions",
+}
+
+has_permission = {
+	**{
+		doctype: "frappoint.vuna_hospitality.services.property_scope.has_permission"
+		for doctype in _PROPERTY_SCOPED_DOCTYPES
+	},
+	**{
+		doctype: "frappoint.vuna_hospitality.services.property_scope.has_optional_permission"
+		for doctype in _OPTIONAL_PROPERTY_DOCTYPES
+	},
+	"Guest Incident": "frappoint.vuna_hospitality.services.incidents.has_permission",
+}
 
 # DocType Class
 # ---------------
@@ -191,8 +246,43 @@ after_install = "frappoint.setup.setup.execute"
 # ---------------
 # Hook on document methods and events
 doc_events = {
+	# Sample data (frappoint/sample_data): while it is being generated, every inserted document is
+	# logged so removing the sample deletes exactly what it made. Does nothing otherwise.
+	"*": {
+		"after_insert": "frappoint.sample_data.tracker.record",
+	},
+	# A cancelled or deleted commission Purchase Invoice makes its Sales Invoices payable again.
+	"Purchase Invoice": {
+		"on_cancel": "frappoint.frappoint.services.partner_commission.release_commission_invoices",
+		"on_trash": "frappoint.frappoint.services.partner_commission.release_commission_invoices",
+	},
 	"Item": {
 		"on_update": "frappoint.frappoint.services.item_integration.sync_service_type_item_group",
+	},
+	# Services charged to a hotel stay (F15): completion posts to the folio, cancellation and
+	# no-show close the participants. Guarded by the hospitality flag; standalone appointments
+	# have no participants and return at once.
+	"Service Appointment": {
+		"on_update": "frappoint.vuna_hospitality.services.service_charges.on_appointment_update",
+		"on_update_after_submit": "frappoint.vuna_hospitality.services.service_charges.on_appointment_update",
+		"on_cancel": "frappoint.vuna_hospitality.services.service_charges.on_appointment_update",
+		"on_trash": "frappoint.vuna_hospitality.services.service_charges.on_appointment_trash",
+	},
+	# Outlets (R2-4): a POS sale paid with Room Post goes on the in-house guest's folio; a return
+	# or cancellation reverses it. Guarded by the hospitality flag.
+	"POS Invoice": {
+		"validate": "frappoint.vuna_hospitality.services.outlets.validate_room_post",
+		"on_submit": "frappoint.vuna_hospitality.services.outlets.on_submit",
+		"on_cancel": "frappoint.vuna_hospitality.services.outlets.on_cancel",
+	},
+	"Sales Invoice": {
+		"validate": "frappoint.vuna_hospitality.services.outlets.validate_room_post",
+		"on_submit": "frappoint.vuna_hospitality.services.outlets.on_submit",
+		"on_cancel": "frappoint.vuna_hospitality.services.outlets.on_cancel",
+	},
+	# A stay that ends cancels its scheduled wake-up calls (R2-6). Guarded by the hospitality flag.
+	"Stay Reservation": {
+		"on_update": "frappoint.vuna_hospitality.services.wake_up_calls.on_stay_update",
 	},
 	"Leave Application": {
 		"on_submit": "frappoint.frappoint.services.hrms_integration.sync_leave_application_unavailability",
@@ -202,6 +292,13 @@ doc_events = {
 }
 
 
+# Hospitality inventory: functions that count demand (held/sold rooms) per room type and night.
+hospitality_inventory_demand_sources = [
+	"frappoint.vuna_hospitality.services.reservations.occupancy_demand",
+	# Rooms group blocks keep off general sale until they are picked up or released.
+	"frappoint.vuna_hospitality.services.group_blocks.block_demand",
+]
+
 # Scheduled Tasks
 # ---------------
 
@@ -209,12 +306,30 @@ scheduler_events = {
 	"all": [
 		"frappoint.utils.expire_pending_payment_holds",
 	],
+	"cron": {
+		# Release hotel holds as soon as they expire.
+		"* * * * *": [
+			"frappoint.vuna_hospitality.services.reservations.expire_holds",
+		],
+	},
 	"hourly": [
 		"frappoint.frappoint.scheduler.refresh_availability_counters.execute",
+		# Guest reminders before arrival and departure, and follow-ups after the stay.
+		"frappoint.vuna_hospitality.services.notifications.send_timed",
+		# Release group blocks' unpicked rooms at their cutoff, once the business date reaches it.
+		"frappoint.vuna_hospitality.services.group_blocks.release_due_blocks",
 	],
 	"daily": [
 		"frappoint.utils.purge_old_slots",
 		"frappoint.utils.replenish_slot_window",
+		"frappoint.vuna_hospitality.services.rooms.refresh_all_sellability",
+		"frappoint.vuna_hospitality.services.inventory.daily_inventory_maintenance",
+		# Propose Guest Profiles for guests on completed appointments; staff confirm them.
+		"frappoint.vuna_hospitality.services.guest_history.propose_matches",
+		# Propose look-alike Guest Profiles for review; nothing is merged automatically.
+		"frappoint.vuna_hospitality.services.guest_dedup.propose_duplicates",
+		# Remove ID documents whose retention period ended.
+		"frappoint.vuna_hospitality.services.data_retention.purge_expired_id_documents",
 	],
 	# "weekly": [
 	# 	"frappoint.tasks.weekly"

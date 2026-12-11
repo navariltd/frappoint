@@ -1,0 +1,581 @@
+{
+ "actions": [],
+ "creation": "2026-11-10 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "property_name",
+  "property_code",
+  "company",
+  "currency",
+  "column_break_main",
+  "time_zone",
+  "business_date",
+  "is_active",
+  "timings_section",
+  "check_in_time",
+  "check_out_time",
+  "turnover_minutes",
+  "column_break_timings",
+  "day_use_start",
+  "day_use_end",
+  "address_section",
+  "address",
+  "column_break_contact",
+  "phone",
+  "email",
+  "accounting_tab",
+  "default_cost_center",
+  "walk_in_customer",
+  "column_break_acc",
+  "guest_ledger_account",
+  "advance_account",
+  "room_post_clearing_account",
+  "breakage_income_account",
+  "cash_over_short_account",
+  "operations_tab",
+  "post_stay_window_days",
+  "max_folios_per_stay",
+  "column_break_ops",
+  "night_audit_block_on_open_shifts",
+  "housekeeping_section",
+  "housekeeping_department",
+  "column_break_housekeeping",
+  "require_inspection",
+  "front_office_section",
+  "compensation_charge_code",
+  "lost_and_found_retention_days",
+  "column_break_front_office",
+  "relocation_house_account",
+  "relocation_charge_code",
+  "services_section",
+  "service_cancellation_policy",
+  "column_break_services",
+  "service_no_show_policy",
+  "early_check_in_policy",
+  "late_check_out_policy",
+  "taxes_section",
+  "sales_taxes_template",
+  "prices_include_tax",
+  "column_break_taxes",
+  "breakage_charge_code",
+  "policy_fee_charge_code",
+  "nightly_levies",
+  "guest_register_section",
+  "guest_register_required",
+  "register_requirements"
+ ],
+ "fields": [
+  {
+   "fieldname": "property_name",
+   "fieldtype": "Data",
+   "label": "Property Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "property_code",
+   "fieldtype": "Data",
+   "label": "Property Code",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1,
+   "in_list_view": 1,
+   "description": "Short code (2-10 letters or digits), e.g. NBO1. It becomes the record name and is used in document numbers. It cannot be changed later."
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "currency",
+   "fieldtype": "Link",
+   "label": "Currency",
+   "options": "Currency",
+   "fetch_from": "company.default_currency",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "time_zone",
+   "fieldtype": "Autocomplete",
+   "label": "Time Zone",
+   "reqd": 1
+  },
+  {
+   "fieldname": "business_date",
+   "fieldtype": "Date",
+   "label": "Business Date",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "The hotel's working day. Set when the property is created; only night audit moves it forward."
+  },
+  {
+   "fieldname": "is_active",
+   "fieldtype": "Check",
+   "label": "Is Active",
+   "default": "1"
+  },
+  {
+   "fieldname": "timings_section",
+   "fieldtype": "Section Break",
+   "label": "Timings"
+  },
+  {
+   "fieldname": "check_in_time",
+   "fieldtype": "Time",
+   "label": "Check-in Time",
+   "reqd": 1,
+   "default": "14:00:00"
+  },
+  {
+   "fieldname": "check_out_time",
+   "fieldtype": "Time",
+   "label": "Check-out Time",
+   "reqd": 1,
+   "default": "10:00:00"
+  },
+  {
+   "fieldname": "turnover_minutes",
+   "fieldtype": "Int",
+   "label": "Turnover Time (Minutes)",
+   "default": "60",
+   "non_negative": 1,
+   "description": "Minimum time between one guest leaving a room and the next arriving, for cleaning."
+  },
+  {
+   "fieldname": "column_break_timings",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "day_use_start",
+   "fieldtype": "Time",
+   "label": "Day Use Start",
+   "default": "10:00:00"
+  },
+  {
+   "fieldname": "day_use_end",
+   "fieldtype": "Time",
+   "label": "Day Use End",
+   "default": "18:00:00"
+  },
+  {
+   "fieldname": "address_section",
+   "fieldtype": "Section Break",
+   "label": "Address and Contact"
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Small Text",
+   "label": "Address"
+  },
+  {
+   "fieldname": "column_break_contact",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "phone",
+   "fieldtype": "Data",
+   "label": "Phone",
+   "options": "Phone"
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "accounting_tab",
+   "fieldtype": "Tab Break",
+   "label": "Accounting"
+  },
+  {
+   "fieldname": "default_cost_center",
+   "fieldtype": "Link",
+   "label": "Default Cost Center",
+   "options": "Cost Center"
+  },
+  {
+   "fieldname": "walk_in_customer",
+   "fieldtype": "Link",
+   "label": "Walk-in Customer",
+   "options": "Customer",
+   "description": "Used for payees without their own Customer, where local invoicing rules allow it."
+  },
+  {
+   "fieldname": "column_break_acc",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "guest_ledger_account",
+   "fieldtype": "Link",
+   "label": "Guest Ledger Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "advance_account",
+   "fieldtype": "Link",
+   "label": "Guest Advance Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "room_post_clearing_account",
+   "fieldtype": "Link",
+   "label": "Room Post Clearing Account",
+   "options": "Account",
+   "description": "Where an outlet's POS sales charged to rooms wait until the folio is invoiced (decision D-5): the Room Post Mode of Payment's account for this company. A ledger of type Bank or Cash under current assets (ERPNext requires one of those types for a Mode of Payment account), used only for room posts, so it returns to zero as folios are invoiced."
+  },
+  {
+   "fieldname": "breakage_income_account",
+   "fieldtype": "Link",
+   "label": "Breakage Income Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "cash_over_short_account",
+   "fieldtype": "Link",
+   "label": "Cash Over/Short Account",
+   "options": "Account"
+  },
+  {
+   "fieldname": "operations_tab",
+   "fieldtype": "Tab Break",
+   "label": "Operations"
+  },
+  {
+   "fieldname": "post_stay_window_days",
+   "fieldtype": "Int",
+   "label": "Post-stay Folio Window (Days)",
+   "default": "2",
+   "non_negative": 1,
+   "description": "How long a folio stays open after checkout for late charges, such as minibar."
+  },
+  {
+   "fieldname": "column_break_ops",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "night_audit_block_on_open_shifts",
+   "fieldtype": "Check",
+   "label": "Block Night Audit on Open Cashier Shifts",
+   "default": "1"
+  },
+  {
+   "fieldname": "housekeeping_section",
+   "fieldtype": "Section Break",
+   "label": "Housekeeping"
+  },
+  {
+   "fieldname": "housekeeping_department",
+   "fieldtype": "Link",
+   "label": "Housekeeping Department",
+   "options": "Department",
+   "description": "Housekeeping tasks are assigned to active Employees of this department. Empty: any active employee of the property's company."
+  },
+  {
+   "fieldname": "column_break_housekeeping",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "require_inspection",
+   "fieldtype": "Check",
+   "label": "Require Inspection Before Check-in",
+   "description": "A cleaned room is ready for a guest only after a supervisor inspects it. Off: Clean is enough."
+  },
+  {
+   "fieldname": "front_office_section",
+   "fieldtype": "Section Break",
+   "label": "Front Office",
+   "description": "Wake-up calls, lost and found, incidents and relocations."
+  },
+  {
+   "fieldname": "compensation_charge_code",
+   "fieldtype": "Link",
+   "label": "Compensation Charge Code",
+   "options": "Charge Code",
+   "description": "An Allowance code that covers every Item Group (All Item Groups). Compensation for an incident credits the charge it makes up for, so its tax comes off too."
+  },
+  {
+   "fieldname": "lost_and_found_retention_days",
+   "fieldtype": "Int",
+   "label": "Keep Lost Property For (Days)",
+   "default": "90",
+   "non_negative": 1,
+   "description": "Found items are listed for disposal or donation after this many days."
+  },
+  {
+   "fieldname": "column_break_front_office",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "relocation_house_account",
+   "fieldtype": "Link",
+   "label": "Relocation House Account",
+   "options": "House Account",
+   "description": "The house account that carries what walking a guest costs the hotel, such as \"Guest relocation costs\". The guest is never charged."
+  },
+  {
+   "fieldname": "relocation_charge_code",
+   "fieldtype": "Link",
+   "label": "Relocation Charge Code",
+   "options": "Charge Code",
+   "description": "A Paid-out code with a fixed Item, for the partner hotel's charge and the transport."
+  },
+  {
+   "fieldname": "services_section",
+   "fieldtype": "Section Break",
+   "label": "Services Charged to Rooms",
+   "description": "Fees for a spa or salon appointment charged to a guest's room that is cancelled late or missed."
+  },
+  {
+   "fieldname": "service_cancellation_policy",
+   "fieldtype": "Link",
+   "label": "Service Cancellation Policy",
+   "options": "Hotel Policy",
+   "description": "Free until the policy's hours before the appointment starts. Percentage of Stay is a share of the service price; First Night and Full Stay charge the whole price."
+  },
+  {
+   "fieldname": "column_break_services",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "service_no_show_policy",
+   "fieldtype": "Link",
+   "label": "Service No-show Policy",
+   "options": "Hotel Policy"
+  },
+  {
+   "fieldname": "early_check_in_policy",
+   "fieldtype": "Link",
+   "label": "Early Check-in Policy",
+   "options": "Hotel Policy",
+   "description": "Charged when a guest checks in before the check-in time, past its grace period. Leave empty to check guests in early for free."
+  },
+  {
+   "fieldname": "late_check_out_policy",
+   "fieldtype": "Link",
+   "label": "Late Check-out Policy",
+   "options": "Hotel Policy",
+   "description": "Charged when a guest keeps the room past the check-out time, past its grace period, up to its latest time. Leave empty to refuse paid late check-outs."
+  },
+  {
+   "fieldname": "taxes_section",
+   "fieldtype": "Section Break",
+   "label": "Taxes and Packages"
+  },
+  {
+   "fieldname": "sales_taxes_template",
+   "fieldtype": "Link",
+   "label": "Sales Taxes and Charges Template",
+   "options": "Sales Taxes and Charges Template",
+   "description": "Taxes on every folio line, with each Item's Item Tax Template. The settlement invoice uses the same template."
+  },
+  {
+   "fieldname": "prices_include_tax",
+   "fieldtype": "Check",
+   "label": "Front-Desk Prices Include Tax",
+   "default": "1",
+   "description": "Item prices posted at the front desk already include tax. Room rates follow their rate plan's Tax Inclusive setting."
+  },
+  {
+   "fieldname": "column_break_taxes",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "breakage_charge_code",
+   "fieldtype": "Link",
+   "label": "Breakage Charge Code",
+   "options": "Charge Code",
+   "description": "A Revenue code with a fixed Item whose income account is breakage income. Unused package allowances move here."
+  },
+  {
+   "fieldname": "policy_fee_charge_code",
+   "fieldtype": "Link",
+   "label": "Policy Fee Charge Code",
+   "options": "Charge Code",
+   "description": "A Revenue code with a fixed Item. Cancellation, no-show and early-departure fees post with it."
+  },
+  {
+   "fieldname": "nightly_levies",
+   "fieldtype": "Table",
+   "label": "Nightly Levies",
+   "options": "Hotel Nightly Levy",
+   "description": "Fixed per-night levies night audit posts for each in-house stay, such as a tourism levy per adult."
+  },
+  {
+   "fieldname": "max_folios_per_stay",
+   "fieldtype": "Int",
+   "label": "Folios per Stay",
+   "default": "8",
+   "non_negative": 1,
+   "description": "The most folios one stay can have, the default folio included."
+  },
+  {
+   "fieldname": "guest_register_section",
+   "fieldtype": "Section Break",
+   "label": "Guest Register",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "guest_register_required",
+   "fieldtype": "Check",
+   "label": "Keep a Guest Register",
+   "description": "Snapshot each registering guest's statutory details at check-in. Check-in is refused while a required detail is missing."
+  },
+  {
+   "fieldname": "register_requirements",
+   "fieldtype": "Table",
+   "label": "Required Details",
+   "options": "Guest Register Requirement",
+   "depends_on": "eval:doc.guest_register_required",
+   "description": "Collect only what the law asks for. Residents share the company's country; everyone else is foreign. With none listed: nationality and ID for everyone, and where foreign guests came from and go next."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "group": "Rooms",
+   "link_doctype": "Room Type",
+   "link_fieldname": "property"
+  },
+  {
+   "group": "Rooms",
+   "link_doctype": "Hotel Room",
+   "link_fieldname": "property"
+  },
+  {
+   "group": "Rooms",
+   "link_doctype": "Room State Period",
+   "link_fieldname": "property"
+  }
+ ],
+ "modified": "2026-11-29 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Vuna Hospitality",
+ "name": "Hotel Property",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Hospitality Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Front Desk Agent"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Front Desk Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Reservations Agent"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Revenue Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Housekeeping Supervisor"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Housekeeping Attendant"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Night Auditor"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Cashier"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Guest Services Agent"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "print": 1,
+   "email": 1,
+   "export": 1,
+   "role": "Hotel Accountant"
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "field:property_code",
+ "naming_rule": "By fieldname",
+ "title_field": "property_name",
+ "show_title_field_in_link": 1,
+ "search_fields": "property_name,company",
+ "allow_rename": 0
+}

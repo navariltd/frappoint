@@ -1,0 +1,92 @@
+{
+ "actions": [],
+ "creation": "2026-11-29 09:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "room_type",
+  "block_date",
+  "allotted",
+  "picked_up",
+  "released",
+  "unpicked",
+  "release_done"
+ ],
+ "fields": [
+  {
+   "fieldname": "room_type",
+   "fieldtype": "Link",
+   "label": "Room Type",
+   "options": "Room Type",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 3
+  },
+  {
+   "fieldname": "block_date",
+   "fieldtype": "Date",
+   "label": "Night",
+   "reqd": 1,
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "allotted",
+   "fieldtype": "Int",
+   "label": "Allotted",
+   "in_list_view": 1,
+   "columns": 1,
+   "non_negative": 1,
+   "description": "Rooms of this type held for the group on this night."
+  },
+  {
+   "fieldname": "picked_up",
+   "fieldtype": "Int",
+   "label": "Picked Up",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Rooms booked from the block on this night (derived from its stays)."
+  },
+  {
+   "fieldname": "released",
+   "fieldtype": "Int",
+   "label": "Released",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Unpicked rooms given back to general sale at the cutoff."
+  },
+  {
+   "fieldname": "unpicked",
+   "fieldtype": "Int",
+   "label": "Unpicked",
+   "read_only": 1,
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "Rooms still held for the group and kept off general sale."
+  },
+  {
+   "fieldname": "release_done",
+   "fieldtype": "Check",
+   "label": "Released to Sale",
+   "read_only": 1,
+   "description": "This night's unpicked rooms have been released; later cancellations go back to general sale."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-11-29 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Vuna Hospitality",
+ "name": "Group Block Day",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "description": "One night of a group block's allotment for one room type."
+}
