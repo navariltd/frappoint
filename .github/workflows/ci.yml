@@ -121,7 +121,7 @@ jobs:
 
   ui-tests:
     runs-on: ubuntu-latest
-    name: UI
+    name: UI Tests
     timeout-minutes: 60
 
     services:
