@@ -87,7 +87,9 @@ def _summary(doc) -> dict:
 	}
 
 
-@frappe.whitelist(allow_guest=True)
+# Public on purpose: the portal's service pages show reviews to visitors who aren't logged in.
+# Read-only, and only approved reviews the guest agreed to publish, without contact details.
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def get_service_reviews(service_type: str) -> dict:
 	"""Published rating and latest reviews for a service, for its portal page."""
 	if not feedback.reviews_published():
@@ -99,7 +101,8 @@ def get_service_reviews(service_type: str) -> dict:
 	}
 
 
-@frappe.whitelist(allow_guest=True)
+# Public on purpose, like get_service_reviews: an average and a count of approved reviews.
+@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
 def get_provider_rating(provider: str) -> dict:
 	"""Published average rating for a service provider."""
 	if not feedback.reviews_published():

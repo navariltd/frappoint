@@ -11,7 +11,10 @@ import frappe
 from frappoint.frappoint.services.feedback import WEB_FORM as FEEDBACK_WEB_FORM
 
 
-@frappe.whitelist(allow_guest=True, methods=["POST"])
+# Replaces the guest-accessible web_form.accept, as the Payments app's override does. It adds no
+# access of its own: each branch calls an accept that does its own checks (for the feedback form,
+# Frappe's, which requires a valid one-time key).
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: guest-whitelisted-method
 def accept(web_form: str, data: str, web_form_request_key: str | None = None, **kwargs):
 	if web_form == FEEDBACK_WEB_FORM:
 		from frappe.website.doctype.web_form.web_form import accept as frappe_accept

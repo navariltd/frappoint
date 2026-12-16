@@ -246,7 +246,7 @@ def short_name(full_name: str | None) -> str:
 
 
 @frappe.whitelist()
-def set_review_status(names, status: str) -> int:
+def set_review_status(names: str | list[str], status: str) -> int:
 	"""Approve or reject reviews. Only reviews the guest agreed to publish can be approved."""
 	if status not in (APPROVED, REJECTED):
 		frappe.throw(_("A review can only be approved or rejected."))

@@ -34,7 +34,7 @@ def uses_feedback_url(rule) -> bool:
 		template = frappe.db.get_value(
 			"Email Template", rule.email_template, ["subject", "response", "response_html"], as_dict=True
 		)
-		text += " ".join(filter(None, (template or {}).values()))
+		text += " ".join(value for value in (template or {}).values() if value)
 	return "feedback_url" in text
 
 
