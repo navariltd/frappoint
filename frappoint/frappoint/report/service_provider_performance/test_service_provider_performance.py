@@ -8,6 +8,8 @@ import frappe
 
 from frappoint.frappoint.report.service_provider_performance import service_provider_performance as report
 
+GET_RATINGS = report.get_ratings
+
 
 class TestServiceProviderPerformance(unittest.TestCase):
 	def setUp(self):
@@ -15,6 +17,9 @@ class TestServiceProviderPerformance(unittest.TestCase):
 		translation.start()
 		self.addCleanup(translation.stop)
 		self.filters = {"from_date": "2026-01-01", "to_date": "2026-10-14"}
+		ratings = patch.object(report, "get_ratings", return_value={})
+		self.get_ratings = ratings.start()
+		self.addCleanup(ratings.stop)
 
 	def test_counts_revenue_and_separate_currencies(self):
 		appointments = [
@@ -35,7 +40,7 @@ class TestServiceProviderPerformance(unittest.TestCase):
 		]
 		with patch.object(frappe, "get_list", return_value=appointments):
 			columns, rows = report.execute(self.filters)
-		self.assertEqual(len(columns), 6)
+		self.assertEqual(len(columns), 8)
 		self.assertEqual(len(rows), 3)
 		self.assertEqual(rows[0]["completed_appointments"], 2)
 		self.assertEqual(rows[0]["total_revenue"], 300.30)
@@ -94,3 +99,48 @@ class TestServiceProviderPerformance(unittest.TestCase):
 			for overrides in ({"from_date": None}, {"to_date": None}, {"from_date": "2026-12-01"}):
 				with self.subTest(overrides=overrides), self.assertRaises(ValueError):
 					report.execute({**self.filters, **overrides})
+
+	def test_average_rating_per_provider(self):
+		appointments = [
+			frappe._dict(
+				appointment_provider=provider,
+				service_provider_name=provider,
+				status="Completed",
+				currency="KES",
+				grand_total=100,
+			)
+			for provider in ("P1", "P2")
+		]
+		self.get_ratings.return_value = {"P1": (0.9, 2)}
+		with patch.object(frappe, "get_list", return_value=appointments):
+			rows = report.execute(self.filters)[1]
+		self.assertEqual((rows[0]["average_rating"], rows[0]["ratings"]), (0.9, 2))
+		self.assertEqual((rows[1]["average_rating"], rows[1]["ratings"]), (0, 0))
+
+	def test_ratings_average_feedback_for_the_range(self):
+		feedback = [
+			frappe._dict(service_provider="P1", overall_rating=0.8),
+			frappe._dict(service_provider="P1", overall_rating=1),
+			frappe._dict(service_provider="P2", overall_rating=0.6),
+		]
+		filters = frappe._dict(from_date="2026-01-01", to_date="2026-10-14", company="Test Company")
+		with (
+			patch.object(frappe, "has_permission", return_value=True),
+			patch.object(frappe, "get_list", return_value=feedback) as query,
+		):
+			ratings = GET_RATINGS(filters)
+		self.assertEqual(ratings["P1"][1], 2)
+		self.assertAlmostEqual(ratings["P1"][0], 0.9)
+		self.assertEqual(ratings["P2"], (0.6, 1))
+		conditions = query.call_args.kwargs["filters"]
+		self.assertEqual(query.call_args.args[0], "Guest Feedback")
+		self.assertEqual(conditions["reference_doctype"], "Service Appointment")
+		self.assertEqual(conditions["company"], "Test Company")
+
+	def test_ratings_are_empty_without_feedback_access(self):
+		with (
+			patch.object(frappe, "has_permission", return_value=False),
+			patch.object(frappe, "get_list") as query,
+		):
+			self.assertEqual(GET_RATINGS(frappe._dict(from_date="2026-01-01", to_date="2026-10-14")), {})
+		query.assert_not_called()
