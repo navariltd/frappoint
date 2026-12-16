@@ -16,7 +16,7 @@ on Portal).
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import flt, format_date, now_datetime
+from frappe.utils import flt, formatdate, getdate, now_datetime
 
 STAY = "Stay Reservation"
 APPOINTMENT = "Service Appointment"
@@ -164,8 +164,8 @@ def stay_context(stay_name: str, guest_profile: str | None) -> dict:
 		"service_type": None,
 		"service_provider": None,
 		"visit_date": stay.departure_date,
-		"subject": _("Your stay at {0}, {1} to {2}").format(
-			property_name, format_date(stay.arrival_date), format_date(stay.departure_date)
+		"subject": _("Your stay at {0}, {1}").format(
+			property_name, long_date_range(stay.arrival_date, stay.departure_date)
 		),
 	}
 
@@ -205,9 +205,34 @@ def appointment_context(appointment_name: str) -> dict:
 		"service_provider": appointment.appointment_provider,
 		"visit_date": appointment.appointment_date,
 		"subject": _("Your {0} on {1}").format(
-			appointment.appointment_type, format_date(appointment.appointment_date)
+			appointment.appointment_type, long_date(appointment.appointment_date)
 		),
 	}
+
+
+def ordinal(day: int) -> str:
+	"""1 -> '1st', 2 -> '2nd', 11 -> '11th', 23 -> '23rd'."""
+	if 11 <= day % 100 <= 13:
+		return f"{day}th"
+	return f"{day}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th')}"
+
+
+def long_date(value, with_year: bool = True) -> str:
+	"""'16th December, 2026', with the month name in the site's language."""
+	date = getdate(value)
+	text = f"{ordinal(date.day)} {formatdate(date, 'MMMM')}"
+	return f"{text}, {date.year}" if with_year else text
+
+
+def long_date_range(start, end) -> str:
+	"""A stay's dates, without repeating what both ends share:
+	'3rd to 5th December, 2026', '28th November to 2nd December, 2026', or both dates in full."""
+	start, end = getdate(start), getdate(end)
+	if (start.year, start.month) == (end.year, end.month):
+		return _("{0} to {1}").format(ordinal(start.day), long_date(end))
+	if start.year == end.year:
+		return _("{0} to {1}").format(long_date(start, with_year=False), long_date(end))
+	return _("{0} to {1}").format(long_date(start), long_date(end))
 
 
 def short_name(full_name: str | None) -> str:
