@@ -72,11 +72,21 @@
 									<p class="text-primary text-sm font-medium">
 										{{ providerDesignation || "Service Provider" }}
 									</p>
-									<!-- <div class="flex items-center gap-1 mt-1 text-sm text-gray-500">
-										<span class="text-yellow-400">★</span>
-										<span class="font-medium text-gray-900">4.9</span>
-										<span>(120 reviews)</span>
-									</div> -->
+									<div
+										v-if="providerRating?.enabled && providerRating.count"
+										class="flex items-center gap-1 mt-1 text-sm text-gray-500"
+									>
+										<span class="text-amber-400">★</span>
+										<span class="font-medium text-gray-900">{{
+											providerRating.average
+										}}</span>
+										<span>
+											({{ providerRating.count }}
+											{{
+												providerRating.count === 1 ? "review" : "reviews"
+											}})
+										</span>
+									</div>
 								</div>
 							</div>
 
@@ -203,6 +213,13 @@
 					</div>
 				</div>
 
+				<RateVisitCard
+					v-if="appointment.doc.status === 'Completed'"
+					:appointment="appointment.doc.name"
+					:service-name="appointment.doc.appointment_type"
+					:provider-name="appointment.doc.service_provider_name || ''"
+				/>
+
 				<!-- Info Box -->
 				<div class="bg-teal-50 rounded-xl p-6 border border-teal-100 flex gap-4">
 					<div class="flex-shrink-0 mt-0.5">
@@ -248,13 +265,16 @@
 <script setup>
 import { FeatherIcon, createDocumentResource, createResource } from "frappe-ui";
 import { useRoute } from "vue-router";
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import RateVisitCard from "@/components/feedback/RateVisitCard.vue";
+import { getProviderRating } from "@/api/feedback.api";
 import { handleAppointmentCancel, handleAppointmentReschedule } from "@/utils";
 import defaultAvatar from "@/assets/images/profile-circle.svg";
 
 const route = useRoute();
 
 const appointmentId = route.params.id;
+const providerRating = ref(null);
 
 const appointment = createDocumentResource({
 	doctype: "Service Appointment",
@@ -263,6 +283,9 @@ const appointment = createDocumentResource({
 	onSuccess(doc) {
 		if (doc.appointment_provider) {
 			providerResource.fetch();
+			getProviderRating(doc.appointment_provider)
+				.then((rating) => (providerRating.value = rating))
+				.catch(() => (providerRating.value = null));
 		}
 	},
 });
