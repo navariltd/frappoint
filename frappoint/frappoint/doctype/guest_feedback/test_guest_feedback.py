@@ -96,3 +96,24 @@ class TestGuestFeedback(unittest.TestCase):
 		self.assertEqual(short_name("Jane Wanjiku Doe"), "Jane D.")
 		self.assertEqual(short_name("Jane"), "Jane")
 		self.assertEqual(short_name(""), "Guest")
+
+
+class TestLongDates(unittest.TestCase):
+	def test_ordinals(self):
+		self.assertEqual(
+			[guest_feedback.ordinal(day) for day in (1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31)],
+			["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "31st"],
+		)
+
+	def test_long_date_and_ranges(self):
+		self.assertEqual(guest_feedback.long_date("2026-12-16"), "16th December, 2026")
+		self.assertEqual(
+			guest_feedback.long_date_range("2026-12-03", "2026-12-05"), "3rd to 5th December, 2026"
+		)
+		self.assertEqual(
+			guest_feedback.long_date_range("2026-11-28", "2026-12-02"), "28th November to 2nd December, 2026"
+		)
+		self.assertEqual(
+			guest_feedback.long_date_range("2026-12-30", "2027-01-02"),
+			"30th December, 2026 to 2nd January, 2027",
+		)
