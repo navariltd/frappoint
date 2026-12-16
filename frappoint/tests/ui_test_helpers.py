@@ -28,7 +28,12 @@ def _only_system_managers() -> None:
 
 
 def _sample() -> frappe._dict:
-	state = frappe.db.get_value("Sample Data", "Sample Data", ["status", "company", "property"], as_dict=True)
+	state = frappe._dict(
+		{
+			field: frappe.db.get_single_value("Sample Data", field)
+			for field in ("status", "company", "property")
+		}
+	)
 	if not state or state.status != "Ready" or not state.company:
 		frappe.throw(_("Generate the sample data first (Settings > Sample Data)."))
 	return state
@@ -191,3 +196,29 @@ def feedback_cleanup(references=None, appointments=None) -> dict:
 	if frappe.db.exists("User", PORTAL_USER):
 		frappe.delete_doc("User", PORTAL_USER, ignore_permissions=True, force=True)
 	return removed
+
+
+def prepare_site() -> None:
+	"""Get a fresh test site ready for the UI tests. CI runs it once, after `before_tests`:
+
+	    bench --site test_site execute frappoint.tests.ui_test_helpers.prepare_site
+
+	It turns hospitality on and makes the hotel sample (with the services sample) in this process,
+	not as a background job. Not whitelisted: only `bench execute` can call it.
+	"""
+	from frappoint.sample_data import api as sample_data
+
+	settings = frappe.get_single("Hospitality Settings")
+	if not settings.enable_hospitality:
+		settings.enable_hospitality = 1
+		settings.default_company = settings.default_company or frappe.db.get_value("Company", {}, "name")
+		settings.save(ignore_permissions=True)
+		frappe.db.commit()  # nosemgrep - bench execute; the sample job below reads the saved flag.
+
+	if frappe.db.get_single_value("Sample Data", "status") != "Ready":
+		sample_data.run_generation(sample_data.HOTEL)
+	if frappe.db.get_single_value("Sample Data", "status") != "Ready":
+		message = frappe.db.get_single_value("Sample Data", "message")
+		raise RuntimeError(f"Sample data could not be generated: {message}")
+	state = _sample()
+	print(f"Sample data ready: {state.company}, property {state.property}")
