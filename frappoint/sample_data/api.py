@@ -127,7 +127,7 @@ def run_generation(scope: str, add_hotel: bool = False) -> None:
 def build(scope: str, progress=None, add_hotel: bool = False) -> dict:
 	"""Make the sample in this transaction. Returns what was made. `add_hotel` adds the hotel to
 	a services sample made before."""
-	from frappoint.sample_data import company, hotel, services
+	from frappoint.sample_data import company, feedback, hotel, services
 
 	with tracker.recording():
 		name = company.ensure_company()
@@ -137,12 +137,14 @@ def build(scope: str, progress=None, add_hotel: bool = False) -> dict:
 		made = {"company": name}
 		if not add_hotel:
 			made["services"] = services.generate(name, progress=progress)
+			made["appointment_feedback"] = feedback.for_appointments(name)
 		if scope == HOTEL:
 			property_name = hotel.setup(name, progress=progress)
 			_set(property=property_name)
 			made["property"] = property_name
 			made["history"] = hotel.simulate(property_name, progress=progress)
 			hotel.front_office(property_name, progress=progress)
+			made["stay_feedback"] = feedback.for_stays(property_name)
 	return made
 
 
