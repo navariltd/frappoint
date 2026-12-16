@@ -56,7 +56,9 @@ def link_for(stay, guest_profile: str | None, channel: str | None = None) -> str
 
 
 def install_default_template() -> None:
-	"""`after_migrate`: a starting Email Template for After Stay feedback rules."""
+	"""A starting Email Template for After Stay feedback rules. Part of the hospitality defaults
+	(`reservations.install_hospitality_defaults`), so it is made after migrate while hospitality is
+	on, and when it is switched on."""
 	if frappe.db.exists("Email Template", TEMPLATE_NAME):
 		return
 	frappe.get_doc(

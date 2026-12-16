@@ -1207,11 +1207,14 @@ def install_hospitality_defaults() -> None:
 	  Entry checks that its user may select the receivable and cash accounts. Select doesn't let
 	  them read balances;
 	- read access to Item and Sales Invoice for the roles that settle folios (F11), because
-	  ERPNext checks both while it builds and submits the settlement invoice.
+	  ERPNext checks both while it builds and submits the settlement invoice;
+	- the "Stay Feedback Request" Email Template, a start for After Stay feedback rules.
 	"""
 	from frappoint.vuna_hospitality.services.front_desk import install_default_move_reasons
+	from frappoint.vuna_hospitality.services.stay_feedback import install_default_template
 
 	install_default_move_reasons()
+	install_default_template()
 	_install_booking_sources()
 	_install_room_post_mode()
 	_grant_sales_partner_access()

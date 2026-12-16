@@ -173,8 +173,6 @@ after_install = "frappoint.setup.setup.execute"
 after_migrate = [
 	"frappoint.vuna_hospitality.doctype.hospitality_settings.hospitality_settings.sync_hospitality_visibility",
 	"frappoint.vuna_hospitality.services.reservations.install_hospitality_defaults",
-	# A starting Email Template for After Stay feedback rules.
-	"frappoint.vuna_hospitality.services.stay_feedback.install_default_template",
 ]
 
 # Uninstallation
