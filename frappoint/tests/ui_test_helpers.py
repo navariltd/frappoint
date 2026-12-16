@@ -211,7 +211,7 @@ def prepare_site() -> None:
 	settings = frappe.get_single("Hospitality Settings")
 	if not settings.enable_hospitality:
 		settings.enable_hospitality = 1
-		settings.default_company = settings.default_company or frappe.db.get_value("Company", {}, "name")
+		settings.company = settings.company or frappe.db.get_value("Company", {}, "name")
 		settings.save(ignore_permissions=True)
 		frappe.db.commit()  # nosemgrep - bench execute; the sample job below reads the saved flag.
 
