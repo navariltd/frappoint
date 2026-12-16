@@ -33,6 +33,17 @@
   "column_break_wnne",
   "appointment_reminder",
   "appointment_reminder_msg",
+  "feedback_tab",
+  "feedback_requests_section",
+  "request_feedback",
+  "feedback_delay_hours",
+  "feedback_channel",
+  "feedback_link_valid_days",
+  "column_break_feedback",
+  "feedback_subject",
+  "feedback_message",
+  "portal_reviews_section",
+  "show_reviews_on_portal",
   "payment_gateway_tab",
   "payment_gateways"
  ],
@@ -219,13 +230,86 @@
    "fieldname": "enable_appointment_confirmation_without_payment",
    "fieldtype": "Check",
    "label": "Enable Appointment Confirmation Without Payment"
+  },
+  {
+   "fieldname": "feedback_tab",
+   "fieldtype": "Tab Break",
+   "label": "Feedback"
+  },
+  {
+   "fieldname": "feedback_requests_section",
+   "fieldtype": "Section Break",
+   "label": "Feedback Requests",
+   "description": "After an appointment is completed, send the customer a one-time link to rate it. Customers who use the portal can also rate completed appointments there."
+  },
+  {
+   "fieldname": "request_feedback",
+   "fieldtype": "Check",
+   "label": "Request Feedback After Appointments",
+   "default": "0"
+  },
+  {
+   "fieldname": "feedback_delay_hours",
+   "fieldtype": "Int",
+   "label": "Send After (Hours)",
+   "default": "2",
+   "non_negative": 1,
+   "depends_on": "eval:doc.request_feedback",
+   "description": "Hours after the appointment ends."
+  },
+  {
+   "fieldname": "feedback_channel",
+   "fieldtype": "Select",
+   "label": "Send By",
+   "options": "Email\nSMS\nEmail and SMS",
+   "default": "Email",
+   "depends_on": "eval:doc.request_feedback"
+  },
+  {
+   "fieldname": "feedback_link_valid_days",
+   "fieldtype": "Int",
+   "label": "Link Valid For (Days)",
+   "default": "14",
+   "non_negative": 1,
+   "depends_on": "eval:doc.request_feedback"
+  },
+  {
+   "fieldname": "column_break_feedback",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "feedback_subject",
+   "fieldtype": "Data",
+   "label": "Email Subject",
+   "default": "How was your visit?",
+   "depends_on": "eval:doc.request_feedback"
+  },
+  {
+   "fieldname": "feedback_message",
+   "fieldtype": "Small Text",
+   "label": "Message",
+   "depends_on": "eval:doc.request_feedback",
+   "default": "Hi {{ customer_name }}, thank you for visiting {{ company }}. How was your {{ service }}? Tell us here: {{ feedback_url }}",
+   "description": "Used for the email and the SMS. You can use {{ customer_name }}, {{ service }}, {{ provider }}, {{ company }}, {{ appointment_date }} and {{ feedback_url }}."
+  },
+  {
+   "fieldname": "portal_reviews_section",
+   "fieldtype": "Section Break",
+   "label": "Reviews on the Portal"
+  },
+  {
+   "fieldname": "show_reviews_on_portal",
+   "fieldtype": "Check",
+   "label": "Show Reviews on Portal",
+   "default": "0",
+   "description": "Show approved reviews and average ratings on the customer portal. Only reviews the customer agreed to publish, and a manager approved, are shown."
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-05-26 09:49:33.219155",
+ "modified": "2026-12-14 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Frappoint",
  "name": "Service Appointment Settings",

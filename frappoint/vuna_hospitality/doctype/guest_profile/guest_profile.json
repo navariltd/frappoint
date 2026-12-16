@@ -290,9 +290,14 @@
    "link_doctype": "Guest Relationship",
    "link_fieldname": "guest_profile",
    "group": "Guests"
+  },
+  {
+   "link_doctype": "Guest Feedback",
+   "link_fieldname": "guest_profile",
+   "group": "Feedback"
   }
  ],
- "modified": "2026-11-11 12:40:00.000000",
+ "modified": "2026-12-14 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Guest Profile",

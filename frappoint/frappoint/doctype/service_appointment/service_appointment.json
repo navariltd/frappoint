@@ -95,7 +95,8 @@
   "cancellation_date",
   "column_break_esxt",
   "cancellation_notes",
-  "connections_tab"
+  "connections_tab",
+  "feedback_requested_on"
  ],
  "fields": [
   {
@@ -675,6 +676,15 @@
    "fieldtype": "Data",
    "label": "Booked By",
    "read_only": 1
+  },
+  {
+   "fieldname": "feedback_requested_on",
+   "fieldtype": "Datetime",
+   "label": "Feedback Requested On",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "allow_on_submit": 1
   }
  ],
  "grid_page_length": 50,
@@ -706,9 +716,14 @@
    "group": "Payments",
    "link_doctype": "Service Appointment Payment",
    "link_fieldname": "reference_docname"
+  },
+  {
+   "link_doctype": "Guest Feedback",
+   "link_fieldname": "reference_name",
+   "group": "Feedback"
   }
  ],
- "modified": "2026-08-03 09:45:34.842628",
+ "modified": "2026-12-14 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Frappoint",
  "name": "Service Appointment",
