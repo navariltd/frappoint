@@ -88,9 +88,7 @@ def feedback_appointment_fixture(for_portal: int = 0) -> dict:
 	"""
 	_only_system_managers()
 	state = _sample()
-	source = frappe.db.get_value(
-		APPOINTMENT, {"company": state.company}, "name", order_by="creation asc"
-	)
+	source = frappe.db.get_value(APPOINTMENT, {"company": state.company}, "name", order_by="creation asc")
 	if not source:
 		frappe.throw(_("The services sample has no appointments to copy."))
 
