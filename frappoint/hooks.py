@@ -314,6 +314,8 @@ scheduler_events = {
 	},
 	"hourly": [
 		"frappoint.frappoint.scheduler.refresh_availability_counters.execute",
+		# Ask customers to rate completed appointments (Service Appointment Settings > Feedback).
+		"frappoint.frappoint.services.feedback.request_appointment_feedback",
 		# Guest reminders before arrival and departure, and follow-ups after the stay.
 		"frappoint.vuna_hospitality.services.notifications.send_timed",
 		# Release group blocks' unpicked rooms at their cutoff, once the business date reaches it.
@@ -345,9 +347,11 @@ scheduler_events = {
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "frappoint.event.get_events"
-# }
+override_whitelisted_methods = {
+	# The Payments app's override of web form saving ignores one-time keys; the guest feedback
+	# form needs Frappe's own. Other web forms still go to the Payments version.
+	"frappe.website.doctype.web_form.web_form.accept": "frappoint.frappoint.api.web_form.accept",
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

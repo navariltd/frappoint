@@ -21,6 +21,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, get_datetime, getdate, now_datetime
 
+from frappoint.vuna_hospitality.services import stay_feedback
 from frappoint.vuna_hospitality.services.feature_flag import hospitality_job
 
 RULE = "Guest Notification Rule"
@@ -358,7 +359,7 @@ def _send(rule, event: str, key: str, recipient, stay, booking, folio) -> str | 
 	savepoint = "guest_notification"
 	frappe.db.savepoint(savepoint)
 	try:
-		context = message_context(recipient, stay, booking, folio)
+		context = message_context(recipient, stay, booking, folio, rule)
 		communication = _deliver(rule, address, context, recipient, stay, booking)
 	except Exception as error:
 		frappe.db.rollback(save_point=savepoint)
@@ -435,9 +436,11 @@ def _deliver(rule, address: str, context: dict, recipient, stay, booking) -> str
 	return name
 
 
-def message_context(recipient, stay, booking, folio) -> dict:
+def message_context(recipient, stay, booking, folio, rule=None) -> dict:
 	"""What a template may use: the recipient's own name, the stay, the property, and a folio only
-	when the recipient is that folio's payee."""
+	when the recipient is that folio's payee. After check-out, a rule that asks for `feedback_url`
+	also gets the recipient's own link to rate the stay (Hospitality Settings > Collect Stay
+	Feedback)."""
 	property_name = stay.property if stay else frappe.db.get_value(BOOKING, booking.name, "property")
 	prop = frappe.db.get_value(
 		"Hotel Property",
@@ -451,7 +454,10 @@ def message_context(recipient, stay, booking, folio) -> dict:
 		"property": dict(prop or {}),
 		"stay": {},
 		"folio": None,
+		"feedback_url": "",
 	}
+	if stay and stay_feedback.uses_feedback_url(rule):
+		context["feedback_url"] = stay_feedback.link_for(stay, recipient.guest_profile, rule.channel)
 	if stay:
 		context["stay"] = {
 			"name": stay.name,

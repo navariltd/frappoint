@@ -117,6 +117,8 @@ OPTIONAL_PROPERTY_DOCTYPES: tuple[str, ...] = (
 	"Hospitality Event Log",
 	"Guest Preference",
 	"Guest Suggestion Feedback",
+	# Spa feedback has no property; hotel feedback is scoped to the stay's property.
+	"Guest Feedback",
 )
 
 # Roles that post charges to a folio by hand (§23.1: front desk posts within limits).

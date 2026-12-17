@@ -1,0 +1,358 @@
+{
+ "actions": [],
+ "autoname": "naming_series:",
+ "creation": "2026-12-14 09:00:00",
+ "description": "A guest's rating of a hotel stay or a customer's rating of a spa appointment. Managers approve reviews that may be shown on the portal.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "about_section",
+  "reference_doctype",
+  "reference_name",
+  "subject",
+  "visit_date",
+  "column_break_about",
+  "guest_name",
+  "guest_profile",
+  "customer",
+  "source",
+  "where_section",
+  "company",
+  "property",
+  "column_break_where",
+  "service_type",
+  "service_provider",
+  "ratings_section",
+  "overall_rating",
+  "room_rating",
+  "cleanliness_rating",
+  "column_break_ratings",
+  "staff_rating",
+  "value_rating",
+  "provider_rating",
+  "treatment_rating",
+  "comments_section",
+  "comments",
+  "publishing_section",
+  "publish_consent",
+  "display_name",
+  "column_break_publishing",
+  "review_status",
+  "reviewed_by",
+  "reviewed_on"
+ ],
+ "fields": [
+  {
+   "default": "FB-.YYYY.-.#####",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "hidden": 1,
+   "label": "Series",
+   "options": "FB-.YYYY.-.#####",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "about_section",
+   "fieldtype": "Section Break",
+   "label": "About"
+  },
+  {
+   "fieldname": "reference_doctype",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Feedback On",
+   "options": "Stay Reservation\nService Appointment",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "reference_name",
+   "fieldtype": "Dynamic Link",
+   "label": "Reference",
+   "options": "reference_doctype",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "subject",
+   "fieldtype": "Data",
+   "label": "Subject",
+   "read_only": 1
+  },
+  {
+   "fieldname": "visit_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Visit Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_about",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "guest_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Guest Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "guest_profile",
+   "fieldtype": "Link",
+   "label": "Guest",
+   "options": "Guest Profile",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "label": "Customer",
+   "options": "Customer",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "source",
+   "fieldtype": "Select",
+   "label": "Source",
+   "options": "Email\nSMS\nPortal",
+   "read_only": 1
+  },
+  {
+   "fieldname": "where_section",
+   "fieldtype": "Section Break",
+   "label": "Where"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Stay Reservation\"",
+   "fieldname": "property",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Property",
+   "options": "Hotel Property",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_where",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Service Appointment\"",
+   "fieldname": "service_type",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Service",
+   "options": "Service Type",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Service Appointment\"",
+   "fieldname": "service_provider",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Service Provider",
+   "options": "Service Provider",
+   "read_only": 1
+  },
+  {
+   "fieldname": "ratings_section",
+   "fieldtype": "Section Break",
+   "label": "Ratings"
+  },
+  {
+   "fieldname": "overall_rating",
+   "fieldtype": "Rating",
+   "in_list_view": 1,
+   "label": "Overall",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Stay Reservation\"",
+   "fieldname": "room_rating",
+   "fieldtype": "Rating",
+   "label": "Room",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Stay Reservation\"",
+   "fieldname": "cleanliness_rating",
+   "fieldtype": "Rating",
+   "label": "Cleanliness",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ratings",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Stay Reservation\"",
+   "fieldname": "staff_rating",
+   "fieldtype": "Rating",
+   "label": "Staff",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Stay Reservation\"",
+   "fieldname": "value_rating",
+   "fieldtype": "Rating",
+   "label": "Value for Money",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Service Appointment\"",
+   "fieldname": "provider_rating",
+   "fieldtype": "Rating",
+   "label": "Service Provider",
+   "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.reference_doctype==\"Service Appointment\"",
+   "fieldname": "treatment_rating",
+   "fieldtype": "Rating",
+   "label": "Treatment",
+   "read_only": 1
+  },
+  {
+   "fieldname": "comments_section",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "comments",
+   "fieldtype": "Small Text",
+   "label": "Comments",
+   "read_only": 1
+  },
+  {
+   "fieldname": "publishing_section",
+   "fieldtype": "Section Break",
+   "label": "Publishing"
+  },
+  {
+   "default": "0",
+   "description": "The guest agreed that the review may be shown publicly. Only these reviews can be approved.",
+   "fieldname": "publish_consent",
+   "fieldtype": "Check",
+   "label": "May Be Shown Publicly",
+   "read_only": 1
+  },
+  {
+   "description": "The name shown with a published review.",
+   "fieldname": "display_name",
+   "fieldtype": "Data",
+   "label": "Display Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_publishing",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Private",
+   "fieldname": "review_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Review Status",
+   "options": "Private\nPending\nApproved\nRejected",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "reviewed_on",
+   "fieldtype": "Datetime",
+   "label": "Reviewed On",
+   "read_only": 1
+  }
+ ],
+ "in_create": 1,
+ "links": [],
+ "modified": "2026-12-14 01:36:07.380740",
+ "modified_by": "Administrator",
+ "module": "Frappoint",
+ "name": "Guest Feedback",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "delete": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Service Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Operations Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Hospitality Manager",
+   "write": 1
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Receptionist"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Front Desk Manager"
+  },
+  {
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Guest Services Agent"
+  }
+ ],
+ "row_format": "Dynamic",
+ "search_fields": "guest_name,reference_name,review_status",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "guest_name",
+ "track_changes": 1
+}

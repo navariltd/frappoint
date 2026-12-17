@@ -42,6 +42,10 @@
   "enable_preference_room_ranking",
   "privacy_section",
   "id_document_retention_days",
+  "feedback_section",
+  "collect_stay_feedback",
+  "column_break_feedback",
+  "stay_feedback_link_valid_days",
   "services_tab",
   "allow_room_charge_for_services"
  ],
@@ -306,13 +310,37 @@
    "fieldtype": "Check",
    "label": "Allow Room Charge for Services",
    "description": "Let in-house guests charge spa and other appointments to their room folio. When off, appointments are paid as they are today."
+  },
+  {
+   "fieldname": "feedback_section",
+   "fieldtype": "Section Break",
+   "label": "Feedback",
+   "description": "Ask guests to rate their stay. Add {{ feedback_url }} to the email template or SMS of an After Stay notification rule; each guest gets their own one-time link."
+  },
+  {
+   "fieldname": "collect_stay_feedback",
+   "fieldtype": "Check",
+   "label": "Collect Stay Feedback",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_feedback",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "stay_feedback_link_valid_days",
+   "fieldtype": "Int",
+   "label": "Link Valid For (Days)",
+   "default": "14",
+   "non_negative": 1,
+   "depends_on": "eval:doc.collect_stay_feedback"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-29 15:00:00.000000",
+ "modified": "2026-12-14 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Hospitality",
  "name": "Hospitality Settings",

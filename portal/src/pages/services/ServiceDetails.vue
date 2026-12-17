@@ -47,6 +47,7 @@
 						:items="formattedTechniques"
 					/>
 				</section>
+				<ServiceReviews :service-type="serviceDetails.name || serviceType" />
 			</div>
 
 			<aside class="lg:col-span-5">
@@ -86,6 +87,7 @@ import ServiceDetailsSkeleton from "@/components/service-details/ServiceDetailsS
 import ServiceHero from "@/components/service-details/ServiceHero.vue";
 import ServicePackageSelector from "@/components/service-details/ServicePackageSelector.vue";
 import ServiceTechniquesTable from "@/components/service-details/ServiceTechniquesTable.vue";
+import ServiceReviews from "@/components/feedback/ServiceReviews.vue";
 import { useServiceDetails } from "@/composables/useServiceDetails";
 
 const {
@@ -103,5 +105,6 @@ const {
 	selectPackage,
 	handleAddToBooking,
 	refreshServiceDetails,
+	serviceType,
 } = useServiceDetails();
 </script>

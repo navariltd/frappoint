@@ -27,7 +27,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Sales and Bookings",
-   "link_count": 5,
+   "link_count": 6,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -81,6 +81,17 @@
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Guest Feedback",
+   "link_count": 0,
+   "link_to": "Guest Feedback",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link",
+   "dependencies": ""
   },
   {
    "hidden": 0,
@@ -164,7 +175,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Reports",
-   "link_count": 4,
+   "link_count": 5,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -208,9 +219,20 @@
    "link_type": "Report",
    "onboard": 0,
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Feedback Summary",
+   "link_count": 0,
+   "link_to": "Feedback Summary",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link",
+   "dependencies": ""
   }
  ],
- "modified": "2026-10-16 16:40:39.372407",
+ "modified": "2026-12-14 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Frappoint",
  "name": "Frappoint",

@@ -64,6 +64,18 @@ def get_columns() -> list[dict]:
 			"options": "currency",
 			"width": 180,
 		},
+		{
+			"label": _("Average Rating"),
+			"fieldname": "average_rating",
+			"fieldtype": "Rating",
+			"width": 140,
+		},
+		{
+			"label": _("Ratings"),
+			"fieldname": "ratings",
+			"fieldtype": "Int",
+			"width": 90,
+		},
 	]
 
 
@@ -110,6 +122,36 @@ def get_data(filters) -> list[dict]:
 			row["total_revenue"] += Decimal(str(appointment.grand_total or 0))
 		if not row["provider_name"]:
 			row["provider_name"] = appointment.service_provider_name or ""
+	ratings = get_ratings(filters)
 	for row in rows.values():
 		row["total_revenue"] = float(row["total_revenue"])
+		average, count = ratings.get(row["service_provider"], (0, 0))
+		row["average_rating"] = average
+		row["ratings"] = count
 	return list(rows.values())
+
+
+def get_ratings(filters) -> dict[str, tuple[float, int]]:
+	"""Average overall rating (a 0-1 fraction, as Rating fields store it) and count per provider,
+	from customers' feedback on appointments in the date range. Empty for users who can't read
+	feedback."""
+	if not frappe.has_permission("Guest Feedback", "read"):
+		return {}
+	conditions = {
+		"reference_doctype": "Service Appointment",
+		"visit_date": ["between", [filters.from_date, filters.to_date]],
+		"service_provider": ["is", "set"],
+	}
+	if filters.get("company"):
+		conditions["company"] = filters.company
+	if filters.get("service_provider"):
+		conditions["service_provider"] = filters.service_provider
+	totals: dict[str, list[float]] = {}
+	for feedback in frappe.get_list(
+		"Guest Feedback",
+		filters=conditions,
+		fields=["service_provider", "overall_rating"],
+		limit_page_length=0,
+	):
+		totals.setdefault(feedback.service_provider, []).append(float(feedback.overall_rating or 0))
+	return {provider: (sum(values) / len(values), len(values)) for provider, values in totals.items()}

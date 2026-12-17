@@ -118,3 +118,148 @@ jobs:
           bench --site test_site run-tests --app frappoint
         env:
           TYPE: server
+
+  ui-tests:
+    runs-on: ubuntu-latest
+    name: UI Tests
+    timeout-minutes: 60
+
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: --health-cmd="mariadb-admin ping" --health-interval=5s --health-timeout=2s --health-retries=3
+
+    steps:
+      - name: Clone
+        uses: actions/checkout@v3
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.14'
+
+      - name: Setup Node
+        uses: actions/setup-node@v3
+        with:
+          node-version: 24
+          check-latest: true
+
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/*requirements.txt', '**/pyproject.toml', '**/setup.py', '**/setup.cfg') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+            ${{ runner.os }}-
+
+      - name: Get yarn cache directory path
+        id: yarn-cache-dir-path
+        run: 'echo "dir=$(yarn cache dir)" >> $GITHUB_OUTPUT'
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.yarn-cache-dir-path.outputs.dir }}
+          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-v16
+
+      - name: Install MariaDB Client
+        run: |
+          # The runner's package mirror sometimes fails to resolve for a minute or two; retry.
+          for attempt in 1 2 3; do
+            if sudo apt-get update -o Acquire::Retries=3 \
+              && sudo apt-get install -y -o Acquire::Retries=3 mariadb-client; then
+              exit 0
+            fi
+            echo "apt-get failed (attempt $attempt of 3); retrying in 30 seconds..."
+            sleep 30
+          done
+          exit 1
+
+      - name: Setup
+        run: |
+          pip install frappe-bench
+          bench init --frappe-branch version-16 --skip-redis-config-generation --skip-assets --python "$(which python)" ~/frappe-bench
+          cd ~/frappe-bench
+          bench get-app erpnext --branch version-16
+          bench get-app hrms --branch version-16
+          bench get-app payments --branch version-16
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL character_set_server = 'utf8mb4'"
+          mariadb --host 127.0.0.1 --port 3306 -u root -proot -e "SET GLOBAL collation_server = 'utf8mb4_unicode_ci'"
+
+      - name: Install
+        working-directory: /home/runner/frappe-bench
+        run: |
+          bench get-app frappoint $GITHUB_WORKSPACE
+          bench setup requirements --dev
+          bench new-site --db-root-password root --admin-password admin test_site
+          bench --site test_site install-app frappoint
+          bench build
+        env:
+          CI: 'Yes'
+
+      - name: Prepare site
+        working-directory: /home/runner/frappe-bench
+        run: |
+          echo "127.0.0.1 test_site" | sudo tee -a /etc/hosts
+          bench --site test_site set-config allow_tests true
+          bench --site test_site execute frappoint.setup.utils.before_tests
+          bench --site test_site execute frappoint.tests.ui_test_helpers.prepare_site
+
+      - name: Start server
+        working-directory: /home/runner/frappe-bench
+        run: |
+          # No asset watcher (assets are built) and no scheduler (its jobs would change the data under test).
+          sed -i -e 's/^watch:/# watch:/' -e 's/^schedule:/# schedule:/' Procfile
+          bench start &> bench_start.log &
+          for attempt in $(seq 1 60); do
+            if curl -sf http://test_site:8000/api/method/ping > /dev/null; then
+              echo "Server is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Server did not start"
+          exit 1
+        env:
+          CI: 'Yes'
+
+      - name: Run UI tests
+        id: ui-tests
+        working-directory: /home/runner/frappe-bench
+        run: bench --site test_site run-ui-tests frappoint --headless
+        env:
+          CI: 'Yes'
+          FRAPPOINT_E2E_USER: Administrator
+          FRAPPOINT_E2E_PASSWORD: admin
+
+      - name: Upload Playwright results
+        if: always() && steps.ui-tests.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: /tmp/frappoint-playwright
+
+      - name: Show bench output
+        if: always()
+        working-directory: /home/runner/frappe-bench
+        run: cat bench_start.log || true
