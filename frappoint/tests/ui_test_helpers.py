@@ -81,18 +81,18 @@ def feedback_appointment_fixture(for_portal: int = 0) -> dict:
 	"""A completed sample appointment, made for the test, and its one-time feedback link.
 
 	A real completed appointment needs a booking, a slot, a check-in and an invoice. The feedback
-	tests only need the record, so a submitted sample appointment is copied straight into the
-	database as Completed today, without running its booking, payment or message hooks.
+	tests only need the record, so a sample appointment is copied straight into the database as
+	Completed today, without running its booking, payment or message hooks.
 	With `for_portal`, the copy belongs to a portal user of the sample customer, whose password
 	is returned for the test to log in with.
 	"""
 	_only_system_managers()
 	state = _sample()
 	source = frappe.db.get_value(
-		APPOINTMENT, {"company": state.company, "docstatus": 1}, "name", order_by="creation asc"
+		APPOINTMENT, {"company": state.company}, "name", order_by="creation asc"
 	)
 	if not source:
-		frappe.throw(_("The services sample has no submitted appointments to copy."))
+		frappe.throw(_("The services sample has no appointments to copy."))
 
 	ended = now_datetime() - timedelta(minutes=30)
 	doc = frappe.copy_doc(frappe.get_doc(APPOINTMENT, source))
