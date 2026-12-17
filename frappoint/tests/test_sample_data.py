@@ -66,6 +66,7 @@ class SampleDataTestCase(IntegrationTestCase):
 class TestSampleData(SampleDataTestCase):
 	def test_the_hotel_sample_is_made_and_removed_without_a_trace(self):
 		before = footprint()
+		default_company = frappe.defaults.get_user_default("company")
 		made = api.build(api.HOTEL)
 		after = footprint()
 		self.assertEqual((made["company"], made["property"]), (COMPANY, hotel.CODE))
@@ -80,6 +81,14 @@ class TestSampleData(SampleDataTestCase):
 		self.assertTrue(frappe.db.exists("Stay Reservation", {"property": hotel.CODE, "status": "In House"}))
 		self.assertGreater(after["Sales Invoice"], before["Sales Invoice"])
 		self.assertGreater(after["Service Appointment"], before["Service Appointment"])
+		# The desk takes a booking's company from the user's default; the sample's are its own,
+		# and the user's default is left as it was.
+		self.assertFalse(
+			frappe.db.exists(
+				"Service Appointment", {"appointment_type": ["like", "Sample %"], "company": ["!=", COMPANY]}
+			)
+		)
+		self.assertEqual(frappe.defaults.get_user_default("company"), default_company)
 		self.assertGreater(after["Sample Data Record"], 0)
 
 		result = removal.remove(COMPANY, hotel.CODE)

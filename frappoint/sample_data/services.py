@@ -1,9 +1,12 @@
 """The services sample: a small spa's catalogue, rooms, therapists, shifts and a week of bookings."""
 
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import frappe
 from frappe.utils import add_days, getdate
+
+from frappoint.sample_data import tracker
 
 SHIFT_MODULE = (
 	"frappoint.frappoint.doctype.service_provider_shift_assignment.service_provider_shift_assignment"
@@ -197,7 +200,8 @@ def generate(company: str, progress=None) -> dict:
 			service_unit=ROOMS[index % len(ROOMS)],
 		)
 	customers = [ensure_customer(name, email, phone) for name, email, phone in CUSTOMERS]
-	appointments = book_week(services, customers, currency, progress)
+	with working_in(company):
+		appointments = book_week(services, customers, currency, progress)
 	return {
 		"services": services,
 		"providers": providers,
@@ -222,6 +226,32 @@ def ensure_customer(name: str, email: str | None = None, phone: str | None = Non
 			}
 		).insert(ignore_permissions=True)
 	return name
+
+
+@contextmanager
+def working_in(company: str):
+	"""The desk fills a new booking's and appointment's company from the user's default company.
+	The sample's belong to the sample company, so it is the default while the sample books; the
+	user's own default comes back after. The default is a setting, not sample data: not logged."""
+	user = frappe.session.user
+	previous = frappe.db.get_value("DefaultValue", {"parent": user, "defkey": "company"}, "defvalue")
+
+	def set_default(value):
+		recording = frappe.flags.get(tracker.FLAG)
+		frappe.flags[tracker.FLAG] = False
+		try:
+			if value:
+				frappe.defaults.set_user_default("company", value, user)
+			else:
+				frappe.defaults.clear_user_default("company", user)
+		finally:
+			frappe.flags[tracker.FLAG] = recording
+
+	set_default(company)
+	try:
+		yield
+	finally:
+		set_default(previous)
 
 
 def book_week(services: list[str], customers: list[str], currency: str, progress=None) -> list[str]:
