@@ -595,14 +595,14 @@ class ServiceAppointment(Document):
 		if start_dt >= now:
 			return
 
-		settings = frappe.get_cached_doc("Service Appointment Settings")
-		if not settings.allow_past_booking:
-			frappe.throw(_("You cannot schedule an appointment in the past"))
-
-		# Only a new or moved schedule must fall inside the window, so that an
-		# appointment which has since aged past it can still be edited and submitted.
+		# Only a new or moved schedule is checked, so an appointment whose time has since
+		# passed can still be edited and submitted (status changes, late payment callbacks).
 		if not _schedule_changed(self):
 			return
+
+		settings = frappe.get_cached_doc("Service Appointment Settings")
+		if not settings.allow_past_booking or is_website_user():
+			frappe.throw(_("You cannot schedule an appointment in the past"))
 
 		max_past_days = cint(settings.max_past_days)
 		earliest_date = add_days(getdate(now), -max_past_days)
