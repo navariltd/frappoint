@@ -4,9 +4,13 @@
 frappe.ui.form.on("Service Appointment", {
 	setup(frm) {
 		frappe.db
-			.get_single_value("Service Appointment Settings", "allow_past_booking")
-			.then((allow_past_booking) => {
-				frm.allow_past_booking = Boolean(Number(allow_past_booking));
+			.get_value("Service Appointment Settings", "Service Appointment Settings", [
+				"allow_past_booking",
+				"max_past_days",
+			])
+			.then(({ message }) => {
+				frm.allow_past_booking = Boolean(Number(message?.allow_past_booking));
+				frm.max_past_days = Number(message?.max_past_days) || 0;
 			});
 	},
 
@@ -506,6 +510,19 @@ function validate_appointment_times(frm) {
 	if (start_dt < now && frm.allow_past_booking === false) {
 		frappe.msgprint(__("You cannot schedule an appointment in the past"));
 		return;
+	}
+
+	if (start_dt < now && frm.allow_past_booking === true) {
+		const earliest = frappe.datetime.add_days(frappe.datetime.get_today(), -frm.max_past_days);
+		if (appointment_date < earliest) {
+			frappe.msgprint(
+				__(
+					"You cannot schedule an appointment more than {0} days in the past. The earliest date allowed is {1}.",
+					[frm.max_past_days, frappe.datetime.str_to_user(earliest)]
+				)
+			);
+			return;
+		}
 	}
 }
 
