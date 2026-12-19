@@ -301,7 +301,9 @@ class TestServiceAppointment(TestCase):
 			"Cancel the linked payment from the Desk first, then cancel the appointment."
 		)
 
-	def _validate_schedule(self, appointment, allow_past_booking, max_past_days=0, now=None):
+	def _validate_schedule(
+		self, appointment, allow_past_booking, max_past_days=0, now=None, website_user=False
+	):
 		"""Run the date check, with "now" at 2025-01-01 00:00 by default; return the frappe.throw mock."""
 		with (
 			patch.object(
@@ -317,6 +319,7 @@ class TestServiceAppointment(TestCase):
 			),
 			patch(f"{SERVICE_APPOINTMENT_MODULE}._", side_effect=lambda message: message),
 			patch(f"{SERVICE_APPOINTMENT_MODULE}.formatdate", side_effect=str),
+			patch(f"{SERVICE_APPOINTMENT_MODULE}.is_website_user", return_value=website_user),
 			patch.object(frappe, "throw", side_effect=frappe.ValidationError) as throw,
 		):
 			try:
@@ -405,6 +408,30 @@ class TestServiceAppointment(TestCase):
 		throw = self._validate_schedule(appointment, allow_past_booking=1, max_past_days=7)
 
 		throw.assert_called_once()
+
+	def test_portal_user_cannot_book_in_the_past_even_when_enabled(self):
+		throw = self._validate_schedule(
+			self._new_appointment(date(2024, 12, 30)),
+			allow_past_booking=1,
+			max_past_days=7,
+			website_user=True,
+		)
+
+		throw.assert_called_once_with("You cannot schedule an appointment in the past")
+
+	def test_editing_an_appointment_whose_time_has_passed_is_allowed_when_disabled(self):
+		appointment = self._saved_appointment(date(2024, 12, 30), saved_date=date(2024, 12, 30))
+
+		throw = self._validate_schedule(appointment, allow_past_booking=0)
+
+		throw.assert_not_called()
+
+	def test_moving_an_appointment_into_the_past_is_rejected_when_disabled(self):
+		appointment = self._saved_appointment(date(2024, 12, 30), saved_date=date(2025, 1, 5))
+
+		throw = self._validate_schedule(appointment, allow_past_booking=0)
+
+		throw.assert_called_once_with("You cannot schedule an appointment in the past")
 
 	def test_recalculate_outstanding_subtracts_payments_and_appointment_discount(self):
 		appointment = SimpleNamespace(
