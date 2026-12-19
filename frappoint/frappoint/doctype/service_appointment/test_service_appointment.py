@@ -301,59 +301,110 @@ class TestServiceAppointment(TestCase):
 			"Cancel the linked payment from the Desk first, then cancel the appointment."
 		)
 
-	def test_past_appointment_is_allowed_when_enabled_in_settings(self):
-		appointment = SimpleNamespace(
-			appointment_date=date(2020, 1, 1),
-			start_time=time(9),
-			end_time=time(10),
-		)
-
+	def _validate_schedule(self, appointment, allow_past_booking, max_past_days=0, now=None):
+		"""Run the date check, with "now" at 2025-01-01 00:00 by default; return the frappe.throw mock."""
 		with (
 			patch.object(
 				frappe,
 				"get_cached_doc",
-				return_value=SimpleNamespace(allow_past_booking=1),
+				return_value=SimpleNamespace(
+					allow_past_booking=allow_past_booking, max_past_days=max_past_days
+				),
 			),
 			patch(
-				"frappoint.frappoint.doctype.service_appointment.service_appointment.now_datetime",
-				return_value=datetime(2025, 1, 1),
+				f"{SERVICE_APPOINTMENT_MODULE}.now_datetime",
+				return_value=now or datetime(2025, 1, 1),
 			),
-			patch(
-				"frappoint.frappoint.doctype.service_appointment.service_appointment._",
-				side_effect=lambda message: message,
-			),
-			patch.object(frappe, "throw") as throw,
+			patch(f"{SERVICE_APPOINTMENT_MODULE}._", side_effect=lambda message: message),
+			patch(f"{SERVICE_APPOINTMENT_MODULE}.formatdate", side_effect=str),
+			patch.object(frappe, "throw", side_effect=frappe.ValidationError) as throw,
 		):
-			ServiceAppointment.validate_appointment_date_and_times(appointment)
+			try:
+				ServiceAppointment.validate_appointment_date_and_times(appointment)
+			except frappe.ValidationError:
+				pass
+		return throw
+
+	def _new_appointment(self, appointment_date, start_time=time(9)):
+		return SimpleNamespace(
+			appointment_date=appointment_date,
+			start_time=start_time,
+			end_time=time(start_time.hour + 1),
+			is_new=lambda: True,
+		)
+
+	def _saved_appointment(self, appointment_date, saved_date, start_time=time(9), saved_start=time(9)):
+		before = SimpleNamespace(appointment_date=saved_date, start_time=saved_start)
+		return SimpleNamespace(
+			appointment_date=appointment_date,
+			start_time=start_time,
+			end_time=time(start_time.hour + 1),
+			is_new=lambda: False,
+			get_doc_before_save=lambda: before,
+		)
+
+	def test_past_appointment_is_allowed_when_enabled_in_settings(self):
+		throw = self._validate_schedule(
+			self._new_appointment(date(2024, 12, 30)), allow_past_booking=1, max_past_days=7
+		)
 
 		throw.assert_not_called()
 
 	def test_past_appointment_is_rejected_when_disabled_in_settings(self):
-		appointment = SimpleNamespace(
-			appointment_date=date(2020, 1, 1),
-			start_time=time(9),
-			end_time=time(10),
-		)
-
-		with (
-			patch.object(
-				frappe,
-				"get_cached_doc",
-				return_value=SimpleNamespace(allow_past_booking=0),
-			),
-			patch(
-				"frappoint.frappoint.doctype.service_appointment.service_appointment.now_datetime",
-				return_value=datetime(2025, 1, 1),
-			),
-			patch(
-				"frappoint.frappoint.doctype.service_appointment.service_appointment._",
-				side_effect=lambda message: message,
-			),
-			patch.object(frappe, "throw") as throw,
-		):
-			ServiceAppointment.validate_appointment_date_and_times(appointment)
+		throw = self._validate_schedule(self._new_appointment(date(2020, 1, 1)), allow_past_booking=0)
 
 		throw.assert_called_once_with("You cannot schedule an appointment in the past")
+
+	def test_past_appointment_on_the_earliest_allowed_date_is_accepted(self):
+		throw = self._validate_schedule(
+			self._new_appointment(date(2024, 12, 25)), allow_past_booking=1, max_past_days=7
+		)
+
+		throw.assert_not_called()
+
+	def test_past_appointment_before_the_max_past_days_window_is_rejected(self):
+		throw = self._validate_schedule(
+			self._new_appointment(date(2024, 12, 24)), allow_past_booking=1, max_past_days=7
+		)
+
+		throw.assert_called_once_with(
+			"You cannot schedule an appointment more than 7 days in the past. "
+			"The earliest date allowed is 2024-12-25."
+		)
+
+	def test_zero_max_past_days_allows_only_earlier_today(self):
+		noon = datetime(2025, 1, 1, 12)
+		earlier_today = self._new_appointment(date(2025, 1, 1), start_time=time(9))
+		yesterday = self._new_appointment(date(2024, 12, 31))
+
+		today_throw = self._validate_schedule(earlier_today, allow_past_booking=1, max_past_days=0, now=noon)
+		yesterday_throw = self._validate_schedule(yesterday, allow_past_booking=1, max_past_days=0, now=noon)
+
+		today_throw.assert_not_called()
+		yesterday_throw.assert_called_once()
+
+	def test_moving_a_saved_appointment_before_the_window_is_rejected(self):
+		appointment = self._saved_appointment(date(2024, 12, 1), saved_date=date(2024, 12, 30))
+
+		throw = self._validate_schedule(appointment, allow_past_booking=1, max_past_days=7)
+
+		throw.assert_called_once()
+
+	def test_editing_an_appointment_that_aged_past_the_window_is_allowed(self):
+		appointment = self._saved_appointment(date(2024, 12, 1), saved_date=date(2024, 12, 1))
+
+		throw = self._validate_schedule(appointment, allow_past_booking=1, max_past_days=7)
+
+		throw.assert_not_called()
+
+	def test_changing_only_the_start_time_counts_as_a_move(self):
+		appointment = self._saved_appointment(
+			date(2024, 12, 1), saved_date=date(2024, 12, 1), start_time=time(10)
+		)
+
+		throw = self._validate_schedule(appointment, allow_past_booking=1, max_past_days=7)
+
+		throw.assert_called_once()
 
 	def test_recalculate_outstanding_subtracts_payments_and_appointment_discount(self):
 		appointment = SimpleNamespace(
