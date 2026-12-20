@@ -1,6 +1,9 @@
+from datetime import datetime
+
 import frappe
 from frappe import _
-from frappe.utils import add_days, getdate, nowdate
+from frappe.utils import add_days, cint, get_time, getdate, now_datetime, nowdate
+from frappe.utils.user import is_website_user
 
 from ..doctype.service_provider_appointment_slot.service_provider_appointment_slot import (
 	format_available_slots,
@@ -81,6 +84,7 @@ def get_available_dates(
 		provider_id=provider,
 		required_duration_minutes=duration,
 	)
+	rows = _drop_unbookable_past_rows(rows)
 	rows = _filter_all_day_provider_unavailability(rows)
 
 	if gender:
@@ -172,6 +176,7 @@ def get_available_time_slots(
 		provider_id=provider,
 		required_duration_minutes=duration,
 	)
+	rows = _drop_unbookable_past_rows(rows)
 
 	if gender:
 		provider_ids = [r.get("provider") for r in rows if r.get("provider")]
@@ -346,13 +351,22 @@ def _resolve_date_range(
 		end = getdate(end_date or start)
 		return (end, start) if end < start else (start, end)
 
-	start = getdate(nowdate())
+	today = getdate(now_datetime())
 	settings_days = frappe.db.get_single_value("Service Appointment Settings", "max_advance_days") or 30
 	effective_days = cint_safe(days_ahead)
 	if effective_days <= 0:
 		effective_days = cint_safe(settings_days)
 
-	return start, add_days(start, effective_days)
+	return _earliest_bookable_date(today), add_days(today, effective_days)
+
+
+def _earliest_bookable_date(today):
+	"""First date the current user may book: back to Max Past Days ago for desk users when
+	Allow Past Booking is on, otherwise today."""
+	settings = frappe.get_cached_doc("Service Appointment Settings")
+	if settings.allow_past_booking and not is_website_user():
+		return add_days(today, -cint(settings.max_past_days))
+	return today
 
 
 def _resolve_couple_candidate_limit(value) -> int:
@@ -370,13 +384,16 @@ def _clamp_couple_date_discovery_range(start_date, end_date):
 	)
 	if configured_days <= 0:
 		configured_days = 30
-	return start, min(end, add_days(start, configured_days))
+	# Count the horizon from today, so a range that starts in the past keeps its future days.
+	horizon_from = max(start, getdate(now_datetime()))
+	return start, min(end, add_days(horizon_from, configured_days))
 
 
 class _CoupleCandidateEligibility:
-	def __init__(self, allowed_providers, blocked_ranges_by_provider):
+	def __init__(self, allowed_providers, blocked_ranges_by_provider, is_bookable_start=None):
 		self.allowed_providers = allowed_providers
 		self.blocked_ranges_by_provider = blocked_ranges_by_provider
+		self.is_bookable_start = is_bookable_start
 
 	def allows_leg(self, leg_name, leg):
 		provider = (leg or {}).get("provider")
@@ -395,6 +412,10 @@ class _CoupleCandidateEligibility:
 		)
 
 	def __call__(self, candidate):
+		if self.is_bookable_start and not self.is_bookable_start(
+			candidate.get("date"), candidate.get("start_time")
+		):
+			return False
 		return all(
 			self.allows_leg(leg_name, candidate.get(leg_name) or {}) for leg_name in ("guest_1", "guest_2")
 		)
@@ -430,7 +451,38 @@ def _build_couple_candidate_filter(start_date, end_date, gender_1=None, gender_2
 				(getdate(unavailable.get("from_date")), getdate(unavailable.get("to_date")))
 			)
 
-	return _CoupleCandidateEligibility(allowed_providers, blocked_ranges_by_provider)
+	return _CoupleCandidateEligibility(
+		allowed_providers, blocked_ranges_by_provider, is_bookable_start=_bookable_start_predicate()
+	)
+
+
+def _bookable_start_predicate():
+	"""Return whether a slot starting at (date, start_time) may be offered for booking now.
+
+	Follows Service Appointment Settings: with Allow Past Booking off, only starts from now on.
+	With it on, desk users may also take earlier starts back to Max Past Days ago. Website users,
+	the portal and Guest included, are never offered a start that has passed.
+	"""
+	now = now_datetime()
+	settings = frappe.get_cached_doc("Service Appointment Settings")
+	if settings.allow_past_booking and not is_website_user():
+		earliest_date = add_days(getdate(now), -cint(settings.max_past_days))
+
+		def is_bookable(slot_date, start_time) -> bool:
+			return not slot_date or getdate(slot_date) >= earliest_date
+	else:
+
+		def is_bookable(slot_date, start_time) -> bool:
+			if not slot_date or start_time in (None, ""):
+				return True
+			return datetime.combine(getdate(slot_date), get_time(start_time)) >= now
+
+	return is_bookable
+
+
+def _drop_unbookable_past_rows(rows):
+	is_bookable = _bookable_start_predicate()
+	return [row for row in rows if is_bookable(row.get("date"), row.get("start_time"))]
 
 
 def _validate_counter_engine(use_counter_engine) -> None:

@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 from frappe.query_builder.functions import Max
-from frappe.utils import add_days, date_diff, get_datetime, getdate, now_datetime
+from frappe.utils import add_days, cint, get_datetime, getdate, now_datetime
 
 from .frappoint.doctype.service_provider_appointment_slot.service_provider_appointment_slot import (
 	generate_slots_for_specific_days,
@@ -16,7 +16,7 @@ def purge_old_slots():
 	today = getdate()
 
 	if settings.allow_past_booking:
-		purge_date = date_diff(today, settings.max_past_days)
+		purge_date = add_days(today, -cint(settings.max_past_days))
 	else:
 		purge_date = today
 

@@ -13,9 +13,11 @@ from frappe.desk.reportview import build_match_conditions
 from frappe.model.document import Document
 from frappe.query_builder.functions import Sum
 from frappe.utils import (
+	add_days,
 	add_to_date,
 	cint,
 	flt,
+	formatdate,
 	get_datetime,
 	get_link_to_form,
 	get_time,
@@ -52,6 +54,18 @@ class MaximumCapacityError(frappe.ValidationError):
 
 class OverlapError(frappe.ValidationError):
 	pass
+
+
+def _schedule_changed(doc) -> bool:
+	"""Whether an appointment is new or its date or start time differs from the saved one."""
+	if doc.is_new():
+		return True
+	before = doc.get_doc_before_save()
+	if not before or not before.appointment_date or not before.start_time:
+		return True
+	return getdate(before.appointment_date) != getdate(doc.appointment_date) or get_time(
+		before.start_time
+	) != get_time(doc.start_time)
 
 
 class ServiceAppointment(Document):
@@ -577,10 +591,28 @@ class ServiceAppointment(Document):
 		if start_dt >= end_dt:
 			frappe.throw(_("End Time must be after Start Time"))
 
-		if start_dt < now_datetime():
-			settings = frappe.get_cached_doc("Service Appointment Settings")
-			if not settings.allow_past_booking:
-				frappe.throw(_("You cannot schedule an appointment in the past"))
+		now = now_datetime()
+		if start_dt >= now:
+			return
+
+		# Only a new or moved schedule is checked, so an appointment whose time has since
+		# passed can still be edited and submitted (status changes, late payment callbacks).
+		if not _schedule_changed(self):
+			return
+
+		settings = frappe.get_cached_doc("Service Appointment Settings")
+		if not settings.allow_past_booking or is_website_user():
+			frappe.throw(_("You cannot schedule an appointment in the past"))
+
+		max_past_days = cint(settings.max_past_days)
+		earliest_date = add_days(getdate(now), -max_past_days)
+		if getdate(self.appointment_date) < earliest_date:
+			frappe.throw(
+				_(
+					"You cannot schedule an appointment more than {0} days in the past. "
+					"The earliest date allowed is {1}."
+				).format(max_past_days, formatdate(earliest_date))
+			)
 
 	def validate_provider_offers_service(self):
 		"""Ensure the assigned provider is configured to deliver this service."""
