@@ -397,3 +397,40 @@ class TestPastSlotFiltering(TestCase):
 
 		portal_enabled = self._couple_filter(allow_past_booking=1, max_past_days=7, website_user=True)
 		self.assertFalse(portal_enabled(passed))
+
+
+class TestDateRangeFollowsPastBooking(TestCase):
+	TODAY_NOON = datetime(2026, 8, 10, 12, 0)
+
+	def _default_range(self, **clock):
+		_patch_booking_clock(self, now=self.TODAY_NOON, **clock)
+		with patch.dict(
+			slot_availability.frappe.__dict__,
+			{"db": Mock(get_single_value=Mock(return_value=30))},
+		):
+			return slot_availability._resolve_date_range()
+
+	def test_desk_users_see_dates_back_to_max_past_days_when_enabled(self):
+		start, end = self._default_range(allow_past_booking=1, max_past_days=7)
+
+		self.assertEqual((start, end), (date(2026, 8, 3), date(2026, 9, 9)))
+
+	def test_dates_start_today_when_disabled(self):
+		start, end = self._default_range(allow_past_booking=0, max_past_days=7)
+
+		self.assertEqual((start, end), (date(2026, 8, 10), date(2026, 9, 9)))
+
+	def test_website_users_see_dates_from_today_even_when_enabled(self):
+		start, _end = self._default_range(allow_past_booking=1, max_past_days=7, website_user=True)
+
+		self.assertEqual(start, date(2026, 8, 10))
+
+	def test_couple_horizon_counts_from_today_when_the_range_starts_in_the_past(self):
+		_patch_booking_clock(self, now=self.TODAY_NOON)
+		with patch.dict(
+			slot_availability.frappe.__dict__,
+			{"db": Mock(get_single_value=Mock(return_value=30))},
+		):
+			start, end = slot_availability._clamp_couple_date_discovery_range("2026-08-03", "2026-12-31")
+
+		self.assertEqual((start, end), (date(2026, 8, 3), date(2026, 9, 9)))
