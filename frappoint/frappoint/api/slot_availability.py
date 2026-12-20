@@ -351,13 +351,22 @@ def _resolve_date_range(
 		end = getdate(end_date or start)
 		return (end, start) if end < start else (start, end)
 
-	start = getdate(nowdate())
+	today = getdate(now_datetime())
 	settings_days = frappe.db.get_single_value("Service Appointment Settings", "max_advance_days") or 30
 	effective_days = cint_safe(days_ahead)
 	if effective_days <= 0:
 		effective_days = cint_safe(settings_days)
 
-	return start, add_days(start, effective_days)
+	return _earliest_bookable_date(today), add_days(today, effective_days)
+
+
+def _earliest_bookable_date(today):
+	"""First date the current user may book: back to Max Past Days ago for desk users when
+	Allow Past Booking is on, otherwise today."""
+	settings = frappe.get_cached_doc("Service Appointment Settings")
+	if settings.allow_past_booking and not is_website_user():
+		return add_days(today, -cint(settings.max_past_days))
+	return today
 
 
 def _resolve_couple_candidate_limit(value) -> int:
@@ -375,7 +384,9 @@ def _clamp_couple_date_discovery_range(start_date, end_date):
 	)
 	if configured_days <= 0:
 		configured_days = 30
-	return start, min(end, add_days(start, configured_days))
+	# Count the horizon from today, so a range that starts in the past keeps its future days.
+	horizon_from = max(start, getdate(now_datetime()))
+	return start, min(end, add_days(horizon_from, configured_days))
 
 
 class _CoupleCandidateEligibility:
